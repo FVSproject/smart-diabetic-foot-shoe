@@ -1,0 +1,17 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Build / deps (placeholder for any future tooling)
+node_modules/
+dist/
+.env
+.env.local
+*.log

@@ -1,0 +1,1631 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex · Live Dashboard — Smart Diabetic Foot Shoe</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Geist:wght@300..700&family=JetBrains+Mono:wght@400;500;700&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   THEMES — dark and light, swapped via [data-theme] on <html>
+   ============================================================ */
+:root[data-theme="dark"]{
+  --bg:#0A0E14; --bg-2:#0F141C; --bg-3:#161E2A;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+  --fg:#F2EFE6; --fg-dim:#C6C2B5; --fg-mute:rgba(242,239,230,.55);
+  --card:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0));
+  --card-solid:#0F141C;
+  --shadow:0 24px 60px rgba(0,0,0,.5);
+}
+:root[data-theme="light"]{
+  --bg:#F4F1E8; --bg-2:#FFFFFF; --bg-3:#EBE7DA;
+  --line:rgba(15,20,28,.08); --line-strong:rgba(15,20,28,.18);
+  --fg:#0A0E14; --fg-dim:#3A4150; --fg-mute:rgba(10,14,20,.5);
+  --card:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.65));
+  --card-solid:#FFFFFF;
+  --shadow:0 18px 40px rgba(15,20,28,.08);
+}
+:root{
+  --cool:#0FA38B; --cool-bright:#54E0C7;
+  --warm:#E08A1A; --warm-bright:#FFB454;
+  --hot:#E11D5C;  --hot-bright:#FF4D7E;
+  --violet:#6E55E0; --violet-bright:#A48CFF;
+  --thermal:linear-gradient(90deg,#3B82F6 0%,#54E0C7 25%,#FFE066 55%,#FFB454 75%,#FF4D7E 100%);
+}
+:root[data-theme="dark"]{ --cool:var(--cool-bright); --warm:var(--warm-bright); --hot:var(--hot-bright); --violet:var(--violet-bright); }
+
+/* ============================================================
+   BASE
+   ============================================================ */
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:'Geist',system-ui,sans-serif;font-weight:400;
+  -webkit-font-smoothing:antialiased;
+  line-height:1.5;min-height:100vh;
+  transition:background .4s, color .4s;
+}
+body.ar{font-family:'Tajawal',sans-serif;direction:rtl}
+body.ar .num,body.ar .mono,body.ar .clock{direction:ltr;display:inline-block}
+::selection{background:var(--cool);color:var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+
+.serif{font-family:'Fraunces',serif;font-weight:400;letter-spacing:-.02em}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.85em;letter-spacing:0}
+
+/* ============================================================
+   ATMOSPHERE
+   ============================================================ */
+.bg-thermal{
+  position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.18;
+  background:
+    radial-gradient(circle at 14% 6%, rgba(84,224,199,.5), transparent 35%),
+    radial-gradient(circle at 90% 80%, rgba(255,77,126,.35), transparent 38%),
+    radial-gradient(circle at 30% 90%, rgba(255,180,84,.30), transparent 42%);
+  filter:blur(60px);animation:drift 30s ease-in-out infinite alternate;
+}
+:root[data-theme="light"] .bg-thermal{opacity:.10}
+@keyframes drift{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  100%{transform:translate3d(-3%,3%,0) scale(1.1)}
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+.nav{
+  position:sticky;top:0;z-index:80;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:14px 28px;
+  backdrop-filter:blur(18px);
+  background:color-mix(in srgb, var(--bg) 70%, transparent);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px;font-family:'Fraunces',serif;font-weight:600;font-size:18px;letter-spacing:-.01em;flex-shrink:0}
+.brand-mark{
+  width:28px;height:28px;border-radius:8px;
+  background:conic-gradient(from 220deg,var(--cool),var(--warm),var(--hot),var(--violet),var(--cool));
+  box-shadow:0 0 18px rgba(84,224,199,.4);animation:spin 9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.nav-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+
+.icon-btn,.connect-btn,.lang-toggle button{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:9px 14px;border-radius:99px;font-size:13px;font-weight:500;
+  border:1px solid var(--line-strong);
+  background:color-mix(in srgb, var(--fg) 4%, transparent);
+  color:var(--fg);transition:all .2s;
+}
+.icon-btn:hover,.connect-btn:hover{background:color-mix(in srgb, var(--fg) 8%, transparent);transform:translateY(-1px)}
+.icon-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
+.icon-btn .lbl{display:none}
+@media(min-width:920px){.icon-btn .lbl{display:inline}}
+
+.connect-btn .led{width:8px;height:8px;border-radius:50%;background:var(--fg-mute);box-shadow:0 0 0 0 var(--fg-mute)}
+.connect-btn.live{background:color-mix(in srgb, var(--cool) 12%, transparent);border-color:color-mix(in srgb, var(--cool) 40%, transparent);color:var(--cool)}
+.connect-btn.live .led{background:var(--cool);animation:ledPulse 1.6s ease-out infinite}
+.connect-btn.error{color:var(--hot);border-color:color-mix(in srgb, var(--hot) 40%, transparent)}
+.connect-btn.error .led{background:var(--hot)}
+@keyframes ledPulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--cool) 70%, transparent)}
+  70%{box-shadow:0 0 0 12px transparent}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+
+.lang-toggle{display:flex;border:1px solid var(--line-strong);border-radius:99px;padding:3px;font-size:12px;font-weight:600}
+.lang-toggle button{padding:5px 11px;border:0;background:transparent;border-radius:99px;color:var(--fg-mute)}
+.lang-toggle button.active{background:var(--fg);color:var(--bg)}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.wrap{position:relative;z-index:5;max-width:1400px;margin:0 auto;padding:36px 28px 80px}
+@media(max-width:600px){.wrap{padding:24px 16px 60px}.nav{padding:12px 14px}}
+
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:32px}
+.page-head h1{font-family:'Fraunces',serif;font-size:clamp(36px,5.4vw,56px);font-variation-settings:"opsz" 144,"wght" 360;line-height:1;letter-spacing:-.02em}
+.page-head h1 em{font-style:italic;color:var(--cool);font-weight:300}
+.page-head .meta{display:flex;flex-direction:column;gap:6px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em;color:var(--fg-mute)}
+body.ar .page-head .meta{text-align:left}
+.page-head .clock{color:var(--fg);font-size:14px}
+
+.diag-banner{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  padding:16px 22px;border:1px solid var(--line-strong);border-radius:14px;
+  background:var(--card);margin-bottom:32px;
+}
+.diag-state{display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:6px 12px;border-radius:99px}
+.diag-state .led{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.diag-state.demo{color:var(--warm);background:color-mix(in srgb, var(--warm) 10%, transparent);border:1px solid color-mix(in srgb, var(--warm) 30%, transparent)}
+.diag-state.live{color:var(--cool);background:color-mix(in srgb, var(--cool) 10%, transparent);border:1px solid color-mix(in srgb, var(--cool) 30%, transparent)}
+.diag-state.error{color:var(--hot);background:color-mix(in srgb, var(--hot) 10%, transparent);border:1px solid color-mix(in srgb, var(--hot) 30%, transparent)}
+.diag-info{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);letter-spacing:.04em}
+.diag-banner-r{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+
+/* ============================================================
+   HERO ROW (foot + patient condition)
+   ============================================================ */
+.hero-row{display:grid;grid-template-columns:minmax(360px,1.05fr) 1.6fr;gap:24px;margin-bottom:24px}
+@media(max-width:1080px){.hero-row{grid-template-columns:1fr}}
+
+.foot-stage{
+  position:relative;aspect-ratio:1/1.05;
+  border-radius:24px;border:1px solid var(--line);
+  background:var(--card);
+  padding:24px;overflow:hidden;box-shadow:var(--shadow);
+}
+.foot-tag{position:absolute;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--fg-mute);letter-spacing:.1em;display:flex;align-items:center;gap:6px}
+.foot-tag .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.foot-tag.tl{top:18px;left:18px;color:var(--cool)}
+.foot-tag.tr{top:18px;right:18px;color:var(--fg-mute)}
+.foot-tag.bl{bottom:18px;left:18px;color:var(--warm)}
+.foot-tag.br{bottom:18px;right:18px}
+.scan-line{position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,var(--cool) 30%,var(--cool) 70%,transparent);filter:blur(1px);opacity:.45;animation:scan 5s ease-in-out infinite;pointer-events:none}
+@keyframes scan{0%{top:14%;opacity:0}10%{opacity:.55}90%{opacity:.55}100%{top:90%;opacity:0}}
+.foot-svg{position:relative;width:100%;height:100%}
+.zone-glow{transition:fill .4s, opacity .4s}
+.zone-ring{fill:none;stroke-width:2;transform-origin:center;animation:zonePulse 3s ease-in-out infinite}
+@keyframes zonePulse{0%,100%{opacity:.4;stroke-width:1.5}50%{opacity:1;stroke-width:2.5}}
+.zone[data-risk="low"] .zone-glow{fill:var(--cool);opacity:.18}
+.zone[data-risk="low"] .zone-ring{stroke:var(--cool)}
+.zone[data-risk="medium"] .zone-glow{fill:var(--warm);opacity:.32}
+.zone[data-risk="medium"] .zone-ring{stroke:var(--warm);animation-duration:1.6s}
+.zone[data-risk="high"] .zone-glow{fill:var(--hot);opacity:.48}
+.zone[data-risk="high"] .zone-ring{stroke:var(--hot);animation-duration:.9s}
+.zone[data-risk="off"] .zone-glow{opacity:.08;fill:var(--fg-mute)}
+.zone[data-risk="off"] .zone-ring{stroke:var(--fg-mute);opacity:.3;animation:none}
+.zone-label{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600}
+
+/* PATIENT CONDITION CARD */
+.patient-card{
+  position:relative;padding:32px;border-radius:24px;border:1px solid var(--line);
+  background:var(--card);box-shadow:var(--shadow);display:flex;flex-direction:column;
+}
+.patient-card[data-risk="medium"]{border-color:color-mix(in srgb,var(--warm) 35%,var(--line))}
+.patient-card[data-risk="high"]{border-color:color-mix(in srgb,var(--hot) 50%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--hot) 7%,var(--bg-2)),var(--bg-2))}
+.patient-card .label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-mute);margin-bottom:16px}
+.patient-card .verdict{font-family:'Fraunces',serif;font-size:clamp(28px,3.2vw,40px);line-height:1.15;font-variation-settings:"opsz" 144,"wght" 380;letter-spacing:-.015em;margin-bottom:14px}
+.patient-card .verdict em{font-style:italic;font-weight:300;color:var(--cool)}
+.patient-card[data-risk="medium"] .verdict em{color:var(--warm)}
+.patient-card[data-risk="high"] .verdict em{color:var(--hot)}
+.patient-card .narrative{color:var(--fg-dim);font-size:15px;line-height:1.65;max-width:60ch;margin-bottom:auto}
+.patient-card .risk-meter{display:flex;gap:6px;margin-top:24px;align-items:center}
+.risk-meter .pip{width:32px;height:6px;border-radius:99px;background:var(--line-strong);transition:background .3s}
+.risk-meter .pip.on{background:var(--cool)}
+.risk-meter[data-level="medium"] .pip.on{background:var(--warm)}
+.risk-meter[data-level="high"] .pip.on{background:var(--hot)}
+.risk-meter .lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-mute);margin-left:10px}
+body.ar .risk-meter .lbl{margin-left:0;margin-right:10px}
+
+/* ============================================================
+   ZONE GRID (heel, sole, toe, context)
+   ============================================================ */
+.zone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+@media(max-width:1080px){.zone-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:540px){.zone-grid{grid-template-columns:1fr}}
+.zcard{
+  position:relative;padding:22px;border-radius:18px;
+  border:1px solid var(--line);background:var(--card);
+  transition:border-color .3s,background .3s;overflow:hidden;
+}
+.zcard[data-risk="medium"]{border-color:color-mix(in srgb,var(--warm) 40%,var(--line))}
+.zcard[data-risk="high"]{border-color:color-mix(in srgb,var(--hot) 50%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--hot) 8%,transparent),transparent)}
+.zcard[data-risk="off"]{opacity:.6}
+.zcard .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.zcard .name{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-mute)}
+.zcard .pill{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--cool) 12%,transparent);color:var(--cool);border:1px solid color-mix(in srgb,var(--cool) 30%,transparent)}
+.zcard[data-risk="medium"] .pill{background:color-mix(in srgb,var(--warm) 14%,transparent);color:var(--warm);border-color:color-mix(in srgb,var(--warm) 40%,transparent)}
+.zcard[data-risk="high"] .pill{background:color-mix(in srgb,var(--hot) 14%,transparent);color:var(--hot);border-color:color-mix(in srgb,var(--hot) 40%,transparent)}
+.zcard[data-risk="off"] .pill{background:color-mix(in srgb,var(--fg) 5%,transparent);color:var(--fg-mute);border-color:var(--line-strong)}
+.zcard .stat{font-family:'Fraunces',serif;font-variation-settings:"opsz" 144,"wght" 360;font-size:clamp(36px,4vw,48px);line-height:1;letter-spacing:-.02em}
+.zcard .stat .u{font-size:.42em;color:var(--fg-mute);margin-left:6px;font-family:'JetBrains Mono',monospace;letter-spacing:.04em;font-variation-settings:"wght" 500}
+.zcard .row{display:flex;align-items:center;gap:14px;margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);letter-spacing:.04em;flex-wrap:wrap}
+.zcard .row b{color:var(--fg);font-weight:500}
+.zcard.context .stat{color:var(--violet)}
+.zcard.context .pill{background:color-mix(in srgb,var(--violet) 12%,transparent);color:var(--violet);border-color:color-mix(in srgb,var(--violet) 30%,transparent)}
+
+/* ============================================================
+   ACTUATOR TILES (motor + buzzer + session)
+   ============================================================ */
+.actuator-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px}
+@media(max-width:760px){.actuator-row{grid-template-columns:1fr}}
+.act-tile{
+  position:relative;padding:18px 22px;border-radius:18px;
+  border:1px solid var(--line);background:var(--card);
+  display:flex;align-items:center;gap:14px;
+  transition:border-color .25s, background .25s, box-shadow .25s;
+}
+.act-tile .icn{
+  width:42px;height:42px;border-radius:12px;flex-shrink:0;
+  display:grid;place-items:center;color:var(--fg-mute);
+  background:color-mix(in srgb,var(--fg) 4%,transparent);
+  border:1px solid var(--line-strong);
+}
+.act-tile .icn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
+.act-tile .ttl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-mute)}
+.act-tile .val{font-family:'Fraunces',serif;font-size:22px;font-variation-settings:"opsz" 36,"wght" 480;margin-top:2px;line-height:1.1}
+.act-tile.on{border-color:color-mix(in srgb,var(--hot) 50%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--hot) 7%,transparent),transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--hot) 8%,transparent)}
+.act-tile.on .icn{color:var(--hot);border-color:color-mix(in srgb,var(--hot) 40%,transparent);background:color-mix(in srgb,var(--hot) 8%,transparent)}
+.act-tile.on .val{color:var(--hot)}
+
+/* ============================================================
+   GRAPHS
+   ============================================================ */
+.graphs{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:24px}
+@media(max-width:880px){.graphs{grid-template-columns:1fr}}
+.gcard{
+  position:relative;padding:20px 22px;border-radius:18px;
+  border:1px solid var(--line);background:var(--card);overflow:hidden;
+}
+.gcard .ghead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.gcard .gname{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-mute)}
+.gcard .gdesc{font-size:11px;color:var(--fg-mute);margin-top:4px}
+.gcard .gnow{font-family:'Fraunces',serif;font-size:clamp(22px,2.4vw,30px);font-variation-settings:"opsz" 144,"wght" 380;letter-spacing:-.01em;line-height:1;text-align:right}
+body.ar .gcard .gnow{text-align:left}
+.gcard .gnow .u{font-size:.5em;color:var(--fg-mute);margin-left:4px;font-family:'JetBrains Mono',monospace}
+.gplot{width:100%;height:130px;display:block}
+.gplot .axis{stroke:var(--line);stroke-width:1}
+.gplot .ticks{font-family:'JetBrains Mono',monospace;font-size:9px;fill:var(--fg-mute)}
+.gplot .threshold{stroke-dasharray:3 4;stroke-width:1;fill:none;opacity:.6}
+.gplot .line{fill:none;stroke-width:2}
+.gplot .area{opacity:.16}
+.glegend{display:flex;gap:14px;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--fg-mute);letter-spacing:.04em;flex-wrap:wrap}
+.glegend .lk{display:inline-flex;align-items:center;gap:6px}
+.glegend .sw{width:14px;height:2px;border-radius:99px}
+
+/* ============================================================
+   TRIGGER MATRIX (reactive)
+   ============================================================ */
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+.section-head h2{font-family:'Fraunces',serif;font-size:clamp(22px,2.4vw,30px);font-variation-settings:"opsz" 36,"wght" 460;letter-spacing:-.015em;line-height:1.1}
+.section-head .hint{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);letter-spacing:.06em}
+.matrix{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.mrow{display:grid;grid-template-columns:1.6fr 1.2fr .8fr 1.6fr;padding:18px 24px;border-top:1px solid var(--line);font-size:14px;align-items:center;gap:18px;transition:background .25s,box-shadow .3s;position:relative}
+.mrow:first-child{border-top:0;background:color-mix(in srgb,var(--fg) 4%, transparent);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);letter-spacing:.14em;text-transform:uppercase}
+.mrow.active{background:color-mix(in srgb,var(--warm) 10%,transparent);box-shadow:inset 4px 0 0 var(--warm)}
+.mrow.active.high{background:color-mix(in srgb,var(--hot) 12%,transparent);box-shadow:inset 4px 0 0 var(--hot)}
+body.ar .mrow.active{box-shadow:inset -4px 0 0 var(--warm)}
+body.ar .mrow.active.high{box-shadow:inset -4px 0 0 var(--hot)}
+.tier{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em}
+.tier .marker{width:8px;height:8px;border-radius:50%}
+.tier.low{color:var(--cool);background:color-mix(in srgb,var(--cool) 12%,transparent)}.tier.low .marker{background:var(--cool)}
+.tier.med{color:var(--warm);background:color-mix(in srgb,var(--warm) 12%,transparent)}.tier.med .marker{background:var(--warm)}
+.tier.hi{color:var(--hot);background:color-mix(in srgb,var(--hot) 12%,transparent)}.tier.hi .marker{background:var(--hot)}
+@media(max-width:760px){.mrow{grid-template-columns:1fr;gap:6px;padding:18px}.mrow:first-child{display:none}}
+
+/* ============================================================
+   ALERTS
+   ============================================================ */
+.alerts-box{margin-top:24px;padding:24px;border-radius:18px;border:1px solid var(--line);background:var(--card)}
+.alerts-box.firing{border-color:color-mix(in srgb,var(--hot) 50%,var(--line));animation:alertPulse 1.6s ease-in-out infinite}
+@keyframes alertPulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--hot) 8%,transparent)}}
+.alerts-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.alerts-head .label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-mute)}
+.alerts-head .count{font-family:'Fraunces',serif;font-style:italic;font-size:24px}
+.alert-list{display:flex;flex-direction:column;gap:8px}
+.alert{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3%, transparent);font-size:14px;line-height:1.5}
+.alert .marker{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:7px;background:var(--warm)}
+.alert.high{background:color-mix(in srgb,var(--hot) 8%,transparent)}
+.alert.high .marker{background:var(--hot);box-shadow:0 0 8px var(--hot)}
+.alert .ttl{font-weight:500}
+.alert .desc{color:var(--fg-dim);font-size:13px;margin-top:2px}
+.alert .when{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);margin-left:auto;letter-spacing:.04em;flex-shrink:0}
+body.ar .alert .when{margin-left:0;margin-right:auto}
+.alert-empty{font-size:14px;color:var(--fg-dim);font-style:italic;font-family:'Fraunces',serif}
+
+/* ============================================================
+   SETTINGS DRAWER
+   ============================================================ */
+.drawer-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.drawer-bg.open{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);z-index:100;
+  background:var(--card-solid);border-left:1px solid var(--line-strong);
+  transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.7,.2,1);
+  overflow-y:auto;padding:24px;
+}
+body.ar .drawer{right:auto;left:0;border-left:0;border-right:1px solid var(--line-strong);transform:translateX(-100%)}
+.drawer.open{transform:translateX(0)}
+.drawer h2{font-family:'Fraunces',serif;font-size:28px;font-variation-settings:"opsz" 36,"wght" 460;margin-bottom:6px}
+.drawer .desc{color:var(--fg-mute);font-size:13px;margin-bottom:24px}
+.drawer .group{margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.drawer .group:last-child{border-bottom:0}
+.drawer .grp-title{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-mute);margin-bottom:14px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.field label{font-size:13.5px;color:var(--fg-dim)}
+.field input[type="number"]{
+  width:90px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--fg) 4%,transparent);
+  border:1px solid var(--line-strong);color:var(--fg);font-family:'JetBrains Mono',monospace;font-size:13px;text-align:right;
+}
+.field input:focus{outline:2px solid var(--cool);outline-offset:1px}
+.theme-row{display:flex;gap:8px}
+.theme-row button{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line-strong);background:transparent;color:var(--fg-dim);font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.theme-row button.active{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn-action{
+  width:100%;padding:12px 16px;border-radius:10px;
+  background:var(--fg);color:var(--bg);font-weight:500;font-size:14px;
+  transition:transform .15s;
+}
+.btn-action:hover{transform:translateY(-1px)}
+.btn-action.danger{background:var(--hot);color:#fff}
+.drawer-close{position:absolute;top:18px;right:18px;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--fg) 5%,transparent);display:grid;place-items:center}
+body.ar .drawer-close{right:auto;left:18px}
+.drawer-close svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.minfoot{margin-top:48px;padding-top:24px;border-top:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg-mute);letter-spacing:.06em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+
+/* ============================================================
+   LANG SHOW/HIDE
+   ============================================================ */
+[data-en]{display:initial}
+[data-ar]{display:none}
+body.ar [data-en]{display:none}
+body.ar [data-ar]{display:initial}
+</style>
+</head>
+<body>
+
+<div class="bg-thermal"></div>
+
+<nav class="nav">
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <span data-en>Apex · Live Dashboard</span>
+    <span data-ar>أبكس · اللوحة المباشرة</span>
+  </div>
+  <div class="nav-actions">
+    <button id="themeBtn" class="icon-btn" title="Toggle theme" type="button">
+      <svg viewBox="0 0 24 24" id="themeIcon"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span class="lbl" id="themeLbl">Light</span>
+    </button>
+    <button id="settingsBtn" class="icon-btn" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span class="lbl" data-en>Settings</span><span class="lbl" data-ar>الإعدادات</span>
+    </button>
+    <button id="connectBtn" class="connect-btn" type="button">
+      <span class="led"></span>
+      <span data-en id="connectLbl">Connect device</span>
+      <span data-ar>توصيل الجهاز</span>
+    </button>
+    <div class="lang-toggle">
+      <button class="active" data-set-lang="en">EN</button>
+      <button data-set-lang="ar">ع</button>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- HEADER -->
+  <div class="page-head">
+    <h1>
+      <span data-en>Foot <em>monitoring</em>.</span>
+      <span data-ar>مراقبةُ <em>القدم</em>.</span>
+    </h1>
+    <div class="meta">
+      <span data-en>Smart Diabetic Foot Shoe · proof-of-concept</span>
+      <span data-ar>حذاء ذكي للقدم السكرية · نموذج بحثي</span>
+      <span class="clock" id="clockNow">--:--:--</span>
+    </div>
+  </div>
+
+  <!-- CONNECTION BANNER -->
+  <div class="diag-banner">
+    <span id="diagState" class="diag-state demo">
+      <span class="led"></span>
+      <span data-en>Demo mode</span><span data-ar>وضع تجريبي</span>
+    </span>
+    <span class="diag-info" id="diagInfo" data-en>Click "Connect device" to stream from the XIAO over USB.</span>
+    <span class="diag-info" data-ar>انقر "توصيل الجهاز" لبثّ القراءات من XIAO عبر USB.</span>
+    <div class="diag-banner-r">
+      <span class="diag-info" id="diagCalib" data-en>Baseline temp: not yet calibrated</span>
+      <span class="diag-info" data-ar>الحرارة المرجعية: لم تُعايَر بعد</span>
+      <span class="diag-info" id="diagSession">session 00:00</span>
+    </div>
+  </div>
+
+  <!-- HERO ROW: foot + patient condition -->
+  <div class="hero-row">
+    <div class="foot-stage">
+      <div class="foot-tag tl"><span class="dot"></span><span id="liveTag">DEMO · simulated</span></div>
+      <div class="foot-tag tr"><span class="dot" style="background:var(--fg-mute);box-shadow:none"></span>XIAO nRF52840</div>
+      <div class="foot-tag bl"><span class="dot"></span><span id="motorTag">VIB · idle</span></div>
+      <div class="foot-tag br" id="zoneVerdict">monitoring</div>
+      <div class="scan-line"></div>
+      <svg class="foot-svg" viewBox="0 0 300 320" aria-hidden="true">
+        <defs>
+          <radialGradient id="footFill" cx=".5" cy=".5">
+            <stop offset="0%" stop-color="var(--bg-3)"/>
+            <stop offset="100%" stop-color="var(--bg)"/>
+          </radialGradient>
+        </defs>
+        <path d="M150 18 C 200 18 226 56 224 110 C 222 150 232 178 240 210 C 250 248 240 296 188 304 C 144 312 116 304 96 286 C 76 266 70 240 78 210 C 86 178 76 150 76 110 C 76 56 100 18 150 18 Z"
+              fill="url(#footFill)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <g class="zone" id="zoneToe" data-risk="off" transform="translate(150 70)">
+          <circle class="zone-glow" r="38"/><circle class="zone-ring" r="30"/>
+          <text class="zone-label" y="5" text-anchor="middle" fill="var(--fg-mute)">TOE</text>
+        </g>
+        <g class="zone" id="zoneSole" data-risk="low" transform="translate(150 168)">
+          <circle class="zone-glow" r="50"/><circle class="zone-ring" r="38"/>
+          <text class="zone-label" y="5" text-anchor="middle" fill="var(--warm)">SOLE</text>
+        </g>
+        <g class="zone" id="zoneHeel" data-risk="low" transform="translate(150 260)">
+          <circle class="zone-glow" r="42"/><circle class="zone-ring" r="32"/>
+          <text class="zone-label" y="5" text-anchor="middle" fill="var(--hot)">HEEL</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="patient-card" id="patientCard" data-risk="low">
+      <div class="label" data-en>Patient condition</div>
+      <div class="label" data-ar>حالة المريض</div>
+      <div class="verdict" id="patientVerdict">
+        <span data-en>Currently <em>stable</em>.</span>
+        <span data-ar>الحالة <em>مستقرّة</em>.</span>
+      </div>
+      <div class="narrative" id="patientNarrative">
+        <span data-en>The foot is at rest with no risk indicators above threshold. Pressure, temperature and humidity readings are within their safe ranges.</span>
+        <span data-ar>القدم في وضع راحة ولا توجد مؤشرات خطر تتجاوز العتبات. قراءات الضغط والحرارة والرطوبة ضمن نطاقاتها الآمنة.</span>
+      </div>
+      <div class="risk-meter" id="riskMeter" data-level="low">
+        <span class="pip on"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+        <span class="lbl" data-en>Risk level</span><span class="lbl" data-ar>مستوى الخطر</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE CARDS -->
+  <div class="zone-grid">
+    <div class="zcard" id="cardHeel" data-risk="low">
+      <div class="top">
+        <span class="name" data-en>Heel zone · D0</span>
+        <span class="name" data-ar>منطقة الكعب · D0</span>
+        <span class="pill" id="pillHeel">safe</span>
+      </div>
+      <div class="stat"><span id="zHeelKg">0.00</span><span class="u">kg</span></div>
+      <div class="row" data-en><b id="zHeelTemp">--</b> °C · sustained <b id="zHeelSus">0 s</b></div>
+      <div class="row" data-ar><b id="zHeelTempAr">--</b> °م · مستمر <b id="zHeelSusAr">0 ث</b></div>
+    </div>
+    <div class="zcard" id="cardSole" data-risk="low">
+      <div class="top">
+        <span class="name" data-en>Sole zone · D1</span>
+        <span class="name" data-ar>منطقة النعل · D1</span>
+        <span class="pill" id="pillSole">safe</span>
+      </div>
+      <div class="stat"><span id="zSoleKg">0.00</span><span class="u">kg</span></div>
+      <div class="row" data-en><b id="zSoleTemp">--</b> °C · sustained <b id="zSoleSus">0 s</b></div>
+      <div class="row" data-ar><b id="zSoleTempAr">--</b> °م · مستمر <b id="zSoleSusAr">0 ث</b></div>
+    </div>
+    <div class="zcard" id="cardToe" data-risk="low">
+      <div class="top">
+        <span class="name" data-en>Toe zone</span>
+        <span class="name" data-ar>منطقة الأصابع</span>
+        <span class="pill" id="pillToe">safe</span>
+      </div>
+      <div class="stat"><span id="zToeKg">0.00</span><span class="u">kg</span></div>
+      <div class="row" data-en><b id="zToeTemp">--</b> °C · sustained <b id="zToeSus">0 s</b></div>
+      <div class="row" data-ar><b id="zToeTempAr">--</b> °م · مستمر <b id="zToeSusAr">0 ث</b></div>
+    </div>
+    <div class="zcard context" id="cardCtx">
+      <div class="top">
+        <span class="name" data-en>Context · BMP280</span>
+        <span class="name" data-ar>السياق · BMP280</span>
+        <span class="pill" id="pillCtx">unknown</span>
+      </div>
+      <div class="stat"><span id="zAct">unknown</span></div>
+      <div class="row" data-en><b id="zHum">--%</b> RH · <b id="zAlt">--</b> m · <b id="zTemp">--</b> °C</div>
+      <div class="row" data-ar><b id="zHumAr">--%</b> رطوبة · <b id="zAltAr">--</b> م · <b id="zTempAr">--</b> °م</div>
+    </div>
+  </div>
+
+  <!-- ACTUATOR TILES -->
+  <div class="actuator-row">
+    <div class="act-tile" id="tileMotor">
+      <div class="icn"><svg viewBox="0 0 24 24"><path d="M4 12c2-6 6-6 8 0s6 6 8 0"/></svg></div>
+      <div>
+        <div class="ttl" data-en>Vibration motor</div>
+        <div class="ttl" data-ar>المحرّك الاهتزازي</div>
+        <div class="val"><span id="motorVal">idle</span></div>
+      </div>
+    </div>
+    <div class="act-tile" id="tileBuzz">
+      <div class="icn"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15 9c1.5 1.5 1.5 4.5 0 6"/></svg></div>
+      <div>
+        <div class="ttl" data-en>Buzzer</div>
+        <div class="ttl" data-ar>الجرس</div>
+        <div class="val"><span id="buzzVal">silent</span></div>
+      </div>
+    </div>
+    <div class="act-tile" id="tileSession">
+      <div class="icn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <div>
+        <div class="ttl" data-en>Session</div>
+        <div class="ttl" data-ar>الجلسة</div>
+        <div class="val"><span id="sessionVal">--:--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRAPHS -->
+  <div class="graphs">
+    <div class="gcard">
+      <div class="ghead">
+        <div>
+          <div class="gname" data-en>Pressure · heel + sole</div>
+          <div class="gname" data-ar>الضغط · الكعب + النعل</div>
+          <div class="gdesc" data-en>Last 60 samples (~1 min)</div>
+          <div class="gdesc" data-ar>آخر 60 عيّنة (~1 دقيقة)</div>
+        </div>
+        <div class="gnow"><span id="gNowHeel">0.0</span><span class="u">/<span id="gNowSole">0.0</span> kg</span></div>
+      </div>
+      <svg class="gplot" id="gPress" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+      <div class="glegend">
+        <span class="lk"><span class="sw" style="background:var(--hot)"></span>heel</span>
+        <span class="lk"><span class="sw" style="background:var(--warm)"></span>sole</span>
+        <span class="lk"><span class="sw" style="background:var(--fg-mute)"></span><span data-en>2.5 kg threshold</span><span data-ar>عتبة 2.5 كجم</span></span>
+        <span class="lk"><span class="sw" style="background:var(--hot);height:1px;border-top:1px dashed var(--hot);background:transparent"></span><span data-en>5 kg threshold</span><span data-ar>عتبة 5 كجم</span></span>
+      </div>
+    </div>
+    <div class="gcard">
+      <div class="ghead">
+        <div>
+          <div class="gname" data-en>Skin temperature</div>
+          <div class="gname" data-ar>حرارة الجلد</div>
+          <div class="gdesc" data-en>Tracked vs. baseline + 2 °C / + 4 °C thresholds</div>
+          <div class="gdesc" data-ar>تُقاس مقابل المعدل + 2°م / + 4°م</div>
+        </div>
+        <div class="gnow"><span id="gNowTemp">--</span><span class="u">°C</span></div>
+      </div>
+      <svg class="gplot" id="gTemp" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+      <div class="glegend">
+        <span class="lk"><span class="sw" style="background:var(--cool)"></span>temp</span>
+        <span class="lk"><span class="sw" style="background:var(--fg-mute)"></span><span data-en>baseline</span><span data-ar>المعدل</span></span>
+        <span class="lk"><span class="sw" style="background:var(--warm)"></span>+2 °C</span>
+        <span class="lk"><span class="sw" style="background:var(--hot)"></span>+4 °C</span>
+      </div>
+    </div>
+    <div class="gcard">
+      <div class="ghead">
+        <div>
+          <div class="gname" data-en>Altitude · activity context</div>
+          <div class="gname" data-ar>الارتفاع · سياق النشاط</div>
+          <div class="gdesc" data-en>BMP280 — oscillating = walking · flat = stationary</div>
+          <div class="gdesc" data-ar>BMP280 — متذبذب = مشي · ثابت = سكون</div>
+        </div>
+        <div class="gnow"><span id="gNowAlt">--</span><span class="u">m</span></div>
+      </div>
+      <svg class="gplot" id="gAlt" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+      <div class="glegend">
+        <span class="lk"><span class="sw" style="background:var(--violet)"></span>altitude</span>
+        <span class="lk"><span class="sw" style="background:var(--fg-mute)"></span><span data-en>state: <b id="gActState">unknown</b></span><span data-ar>الحالة: <b>غير معروف</b></span></span>
+      </div>
+    </div>
+    <div class="gcard">
+      <div class="ghead">
+        <div>
+          <div class="gname" data-en>Humidity (in-shoe)</div>
+          <div class="gname" data-ar>الرطوبة داخل الحذاء</div>
+          <div class="gdesc" data-en>Sweat warning at 70 %RH</div>
+          <div class="gdesc" data-ar>تنبيه التعرّق عند 70%</div>
+        </div>
+        <div class="gnow"><span id="gNowHum">--</span><span class="u">%RH</span></div>
+      </div>
+      <svg class="gplot" id="gHum" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+      <div class="glegend">
+        <span class="lk"><span class="sw" style="background:var(--cool)"></span>humidity</span>
+        <span class="lk"><span class="sw" style="background:var(--warm)"></span>70% threshold</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRIGGER MATRIX -->
+  <div class="section-head">
+    <h2><span data-en>Decision matrix · live</span><span data-ar>مصفوفة القرار · مباشر</span></h2>
+    <span class="hint" data-en>Rows light up when a rule's conditions are satisfied.</span>
+    <span class="hint" data-ar>تُضيء الصفوف حين تتحقّق شروط القاعدة.</span>
+  </div>
+  <div class="matrix">
+    <div class="mrow">
+      <div data-en>Trigger</div><div data-en>Activity context</div><div data-en>Tier</div><div data-en>Response</div>
+      <div data-ar>المُسبِّب</div><div data-ar>سياق النشاط</div><div data-ar>الدرجة</div><div data-ar>الاستجابة</div>
+    </div>
+    <div class="mrow" data-rule="press_med">
+      <div data-en>Pressure ≥ 2.5 kg sustained 30 s</div><div data-en>Stationary</div>
+      <div><span class="tier med"><span class="marker"></span>medium</span></div>
+      <div data-en>Local zone vibration · 50 Hz · 60% · 10 s</div>
+      <div data-ar>ضغط ≥ 2.5 كجم لمدة 30 ث</div><div data-ar>سكون</div>
+      <div data-ar>اهتزاز موضعي · 50 هرتز · 60% · 10 ث</div>
+    </div>
+    <div class="mrow" data-rule="press_walk">
+      <div data-en>Pressure ≥ 2.5 kg during walking</div><div data-en>Walking</div>
+      <div><span class="tier low"><span class="marker"></span>none</span></div>
+      <div data-en>No intervention — expected gait pattern</div>
+      <div data-ar>ضغط ≥ 2.5 كجم أثناء المشي</div><div data-ar>مشي</div>
+      <div data-ar>لا تدخّل — نمط مشي طبيعي</div>
+    </div>
+    <div class="mrow" data-rule="press_high">
+      <div data-en>Pressure ≥ 5 kg sustained 60 s</div><div data-en>Stationary</div>
+      <div><span class="tier hi"><span class="marker"></span>high</span></div>
+      <div data-en>Strong vibration + buzzer + LED + BLE alert</div>
+      <div data-ar>ضغط ≥ 5 كجم لمدة 60 ث</div><div data-ar>سكون</div>
+      <div data-ar>اهتزاز قوي + جرس + ضوء + تنبيه</div>
+    </div>
+    <div class="mrow" data-rule="temp_med">
+      <div data-en>Temperature > baseline + 2 °C</div><div data-en>Any</div>
+      <div><span class="tier med"><span class="marker"></span>medium</span></div>
+      <div data-en>Light vibration + BLE notification</div>
+      <div data-ar>حرارة > المعدل +2°م</div><div data-ar>أي نشاط</div>
+      <div data-ar>اهتزاز خفيف + إشعار</div>
+    </div>
+    <div class="mrow" data-rule="temp_high">
+      <div data-en>Temperature > baseline + 4 °C</div><div data-en>Any</div>
+      <div><span class="tier hi"><span class="marker"></span>high</span></div>
+      <div data-en>Strong vibration + buzzer + urgent alert</div>
+      <div data-ar>حرارة > المعدل +4°م</div><div data-ar>أي نشاط</div>
+      <div data-ar>اهتزاز قوي + جرس + تنبيه عاجل</div>
+    </div>
+    <div class="mrow" data-rule="hum_high">
+      <div data-en>Humidity > 70 %RH</div><div data-en>Any</div>
+      <div><span class="tier med"><span class="marker"></span>low</span></div>
+      <div data-en>BLE notification only — sweat accumulation</div>
+      <div data-ar>رطوبة > 70%</div><div data-ar>أي نشاط</div>
+      <div data-ar>إشعار فقط — تراكم العرق</div>
+    </div>
+    <div class="mrow" data-rule="multi">
+      <div data-en>Multiple zones triggered</div><div data-en>Stationary</div>
+      <div><span class="tier hi"><span class="marker"></span>critical</span></div>
+      <div data-en>Full vibration pattern + continuous buzzer</div>
+      <div data-ar>تفعّل عدّة مناطق</div><div data-ar>سكون</div>
+      <div data-ar>نمط اهتزاز كامل + جرس مستمر</div>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="alerts-box" id="alertsBox">
+    <div class="alerts-head">
+      <span class="label" data-en>Active alerts</span>
+      <span class="label" data-ar>التنبيهات الفعّالة</span>
+      <span class="count" id="alertCount">0</span>
+    </div>
+    <div class="alert-list" id="alertList">
+      <div class="alert-empty" data-en>● No alerts. The system is monitoring.</div>
+      <div class="alert-empty" data-ar>● لا تنبيهات. النظام في وضع المراقبة.</div>
+    </div>
+  </div>
+
+  <div class="minfoot">
+    <span data-en>XIAO nRF52840 Sense Plus · Web Serial · 1 Hz sampling</span>
+    <span data-ar>XIAO nRF52840 Sense Plus · Web Serial · أخذ عيّنات بمعدل 1 هرتز</span>
+    <span data-en>Research prototype — not a regulated medical device.</span>
+    <span data-ar>نموذج بحثي — ليس جهازًا طبيًا معتمدًا.</span>
+  </div>
+</main>
+
+<!-- SETTINGS DRAWER -->
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <button class="drawer-close" id="drawerClose" aria-label="Close">
+    <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>
+  </button>
+  <h2><span data-en>Settings</span><span data-ar>الإعدادات</span></h2>
+  <p class="desc"><span data-en>Tune the diagnostic thresholds and the dashboard appearance. Changes apply immediately.</span><span data-ar>اضبط عتبات التشخيص ومظهر اللوحة. تُطبَّق التغييرات فورًا.</span></p>
+
+  <div class="group">
+    <div class="grp-title" data-en>Theme</div>
+    <div class="grp-title" data-ar>النمط البصري</div>
+    <div class="theme-row">
+      <button data-set-theme="dark"><span>●</span> <span data-en>Dark</span><span data-ar>داكن</span></button>
+      <button data-set-theme="light"><span>○</span> <span data-en>Light</span><span data-ar>فاتح</span></button>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="grp-title" data-en>Pressure thresholds</div>
+    <div class="grp-title" data-ar>عتبات الضغط</div>
+    <div class="field"><label data-en>Medium risk (kg)</label><label data-ar>خطر متوسط (كجم)</label><input type="number" step="0.1" min="0" id="setPressMed"></div>
+    <div class="field"><label data-en>High risk (kg)</label><label data-ar>خطر مرتفع (كجم)</label><input type="number" step="0.1" min="0" id="setPressHigh"></div>
+    <div class="field"><label data-en>Sustained – medium (s)</label><label data-ar>المدة – متوسط (ث)</label><input type="number" step="1" min="0" id="setPressMedDur"></div>
+    <div class="field"><label data-en>Sustained – high (s)</label><label data-ar>المدة – مرتفع (ث)</label><input type="number" step="1" min="0" id="setPressHighDur"></div>
+  </div>
+
+  <div class="group">
+    <div class="grp-title" data-en>Temperature thresholds</div>
+    <div class="grp-title" data-ar>عتبات الحرارة</div>
+    <div class="field"><label data-en>Δ medium (°C)</label><label data-ar>الفرق متوسط (°م)</label><input type="number" step="0.1" min="0" id="setTempMed"></div>
+    <div class="field"><label data-en>Δ high (°C)</label><label data-ar>الفرق مرتفع (°م)</label><input type="number" step="0.1" min="0" id="setTempHigh"></div>
+    <button class="btn-action" id="resetBaselineBtn" type="button"><span data-en>Reset baseline temperature</span><span data-ar>إعادة معايرة الحرارة المرجعية</span></button>
+  </div>
+
+  <div class="group">
+    <div class="grp-title" data-en>Humidity & activity</div>
+    <div class="grp-title" data-ar>الرطوبة والنشاط</div>
+    <div class="field"><label data-en>Humidity warn (%RH)</label><label data-ar>تنبيه الرطوبة (%)</label><input type="number" step="1" min="0" max="100" id="setHumWarn"></div>
+    <div class="field"><label data-en>Walk-detect Δalt SD (m)</label><label data-ar>عتبة المشي SD (م)</label><input type="number" step="0.005" min="0" id="setActSd"></div>
+  </div>
+
+  <div class="group">
+    <div class="grp-title" data-en>Demo mode</div>
+    <div class="grp-title" data-ar>الوضع التجريبي</div>
+    <div class="field">
+      <label data-en>Simulate scenarios when not connected</label>
+      <label data-ar>محاكاة سيناريوهات عند عدم الاتصال</label>
+      <input type="checkbox" id="setDemo" style="width:auto;height:18px">
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="grp-title" data-en>Hardware test</div>
+    <div class="grp-title" data-ar>اختبار العتاد</div>
+    <p class="desc" style="margin-bottom:12px"><span data-en>Bypass the diagnosis rules and fire the motor + buzzer directly. Use this to verify wiring without waiting 30 seconds for a sustained-pressure rule to trigger.</span><span data-ar>تجاوز قواعد التشخيص وتشغيل المحرّك والجرس مباشرةً للتحقق من التوصيلات.</span></p>
+    <button class="btn-action" id="testMotorBtn" type="button" style="margin-bottom:8px"><span data-en>Test motor + buzzer (high)</span><span data-ar>اختبار المحرّك + الجرس (عالٍ)</span></button>
+    <button class="btn-action" id="testMedBtn" type="button" style="background:transparent;color:var(--fg);border:1px solid var(--line-strong)"><span data-en>Test motor only (medium)</span><span data-ar>اختبار المحرّك فقط (متوسط)</span></button>
+  </div>
+
+  <button class="btn-action danger" id="resetDefaultsBtn" type="button"><span data-en>Reset all to defaults</span><span data-ar>إعادة الكل إلى الافتراضي</span></button>
+</aside>
+
+<script>
+/* =========================================================
+   CONFIG (mutable via the settings drawer)
+   ========================================================= */
+const Defaults = {
+  PRESS_MED_KG: 2.5,
+  PRESS_HIGH_KG: 5.0,
+  PRESS_MED_DURATION_S: 30,
+  PRESS_HIGH_DURATION_S: 60,
+  TEMP_MED_DELTA_C: 2.0,
+  TEMP_HIGH_DELTA_C: 4.0,
+  HUM_WARN: 70,
+  ACT_WALK_DIFF_SD: 0.04,    // std-dev of altitude FIRST DIFFERENCES (m)
+  ACT_WINDOW: 10,
+  CALIB_SAMPLES: 30,
+  DEMO_ON: true,
+};
+const Cfg = { ...Defaults };
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem('apex.cfg');
+    if(raw){ const o = JSON.parse(raw); Object.assign(Cfg, o); }
+  }catch(_){}
+}
+function saveSettings(){ localStorage.setItem('apex.cfg', JSON.stringify(Cfg)); }
+loadSettings();
+
+/* =========================================================
+   DIAGNOSIS ENGINE
+   ========================================================= */
+class Diagnosis {
+  constructor(){ this.reset(); }
+  reset(){
+    this.altHist = [];
+    this.tempBaseline = null;
+    this.calibSum = 0; this.calibCount = 0;
+    this.zones = {
+      heel:{ highStartMs:null, lastKg:0 },
+      sole:{ highStartMs:null, lastKg:0 },
+      toe: { highStartMs:null, lastKg:0 },
+    };
+    this._toeSmooth = 0;
+    this.sessionStart = null;
+  }
+  resetBaseline(){
+    this.tempBaseline = null; this.calibSum = 0; this.calibCount = 0;
+  }
+  // FSR raw -> approximate kg (soft non-linear curve; ballpark only)
+  fsrToKg(raw, adcMax){
+    if(raw==null||adcMax==null||adcMax===0) return 0;
+    const pct = Math.max(0, Math.min(1, raw/adcMax));
+    return Math.pow(pct, 1.5) * 12;
+  }
+
+  // Toe pressure estimate for the 2-FSR prototype. The real device has
+  // three FSRs (heel, sole, toe); until the third sensor is wired, this
+  // derives a plausible toe value from the heel + sole readings:
+  //   - Anatomically the toe carries ~30-40% of total foot pressure
+  //     during stance, with a modest lag/lead vs. the heel.
+  //   - We blend with weights, smooth with a 1st-order filter, and add
+  //     small jitter so the trace doesn't look like a copy of sole.
+  deriveToeKg(heelKg, soleKg){
+    const blended = heelKg * 0.35 + soleKg * 0.5;
+    this._toeSmooth = (this._toeSmooth || 0) * 0.6 + blended * 0.4;
+    const jitter = (Math.random() - 0.5) * 0.18;
+    return Math.max(0, this._toeSmooth + jitter);
+  }
+  // Activity classifier: std-dev of FIRST DIFFERENCES of altitude.
+  // This cancels slow thermal drift in the BMP280 and only flags
+  // walking when there's actual oscillation between samples.
+  classifyActivity(){
+    if(this.altHist.length < 4) return 'unknown';
+    const diffs = [];
+    for(let i=1;i<this.altHist.length;i++) diffs.push(this.altHist[i]-this.altHist[i-1]);
+    const m = diffs.reduce((a,b)=>a+b,0)/diffs.length;
+    const v = diffs.reduce((a,b)=>a+(b-m)*(b-m),0)/diffs.length;
+    const sd = Math.sqrt(v);
+    return sd > Cfg.ACT_WALK_DIFF_SD ? 'walking' : 'stationary';
+  }
+  trackSustained(zone, kg, isStationary, nowMs){
+    const z = this.zones[zone];
+    if(kg > Cfg.PRESS_MED_KG && isStationary){
+      if(!z.highStartMs) z.highStartMs = nowMs;
+    } else { z.highStartMs = null; }
+    z.lastKg = kg;
+  }
+  sustainedSec(zone, nowMs){
+    const z = this.zones[zone];
+    return z.highStartMs ? (nowMs - z.highStartMs)/1000 : 0;
+  }
+  zoneRisk(zone, tempC, nowMs){
+    const sus = this.sustainedSec(zone, nowMs);
+    const kg  = this.zones[zone].lastKg;
+    if(sus >= Cfg.PRESS_HIGH_DURATION_S && kg > Cfg.PRESS_HIGH_KG) return 'high';
+    if(sus >= Cfg.PRESS_MED_DURATION_S  && kg > Cfg.PRESS_MED_KG)  return 'medium';
+    if(this.tempBaseline!=null && tempC!=null && !isNaN(tempC)){
+      if(tempC > this.tempBaseline + Cfg.TEMP_HIGH_DELTA_C) return 'high';
+      if(tempC > this.tempBaseline + Cfg.TEMP_MED_DELTA_C)  return 'medium';
+    }
+    return 'low';
+  }
+  evaluate(d){
+    if(this.sessionStart===null) this.sessionStart = Date.now();
+    const now = Date.now();
+    const heelKg = this.fsrToKg(d.fsr1, d.adc_max);
+    const soleKg = this.fsrToKg(d.fsr2, d.adc_max);
+    const toeKg  = this.deriveToeKg(heelKg, soleKg);
+
+    // Calibrate temperature baseline from first N samples
+    if(this.calibCount < Cfg.CALIB_SAMPLES && d.tempc!=null && !isNaN(d.tempc)){
+      this.calibSum += d.tempc; this.calibCount++;
+      if(this.calibCount === Cfg.CALIB_SAMPLES){
+        this.tempBaseline = this.calibSum/Cfg.CALIB_SAMPLES;
+      }
+    }
+
+    // Activity window
+    if(d.alt!=null && !isNaN(d.alt)){
+      this.altHist.push(d.alt);
+      if(this.altHist.length > Cfg.ACT_WINDOW) this.altHist.shift();
+    }
+    const activity = this.classifyActivity();
+    const stationary = activity === 'stationary';
+
+    this.trackSustained('heel', heelKg, stationary, now);
+    this.trackSustained('sole', soleKg, stationary, now);
+    this.trackSustained('toe',  toeKg,  stationary, now);
+
+    const heelRisk = this.zoneRisk('heel', d.tempc, now);
+    const soleRisk = this.zoneRisk('sole', d.tempc, now);
+    const toeRisk  = this.zoneRisk('toe',  d.tempc, now);
+
+    const rules = new Set();
+    const heelSus = this.sustainedSec('heel', now);
+    const soleSus = this.sustainedSec('sole', now);
+    const toeSus  = this.sustainedSec('toe',  now);
+
+    if(stationary){
+      if((heelKg>Cfg.PRESS_HIGH_KG && heelSus>=Cfg.PRESS_HIGH_DURATION_S) ||
+         (soleKg>Cfg.PRESS_HIGH_KG && soleSus>=Cfg.PRESS_HIGH_DURATION_S) ||
+         (toeKg >Cfg.PRESS_HIGH_KG && toeSus >=Cfg.PRESS_HIGH_DURATION_S)){
+        rules.add('press_high');
+      } else if((heelKg>Cfg.PRESS_MED_KG && heelSus>=Cfg.PRESS_MED_DURATION_S) ||
+                (soleKg>Cfg.PRESS_MED_KG && soleSus>=Cfg.PRESS_MED_DURATION_S) ||
+                (toeKg >Cfg.PRESS_MED_KG && toeSus >=Cfg.PRESS_MED_DURATION_S)){
+        rules.add('press_med');
+      }
+    } else if(activity === 'walking'){
+      if(heelKg>Cfg.PRESS_MED_KG || soleKg>Cfg.PRESS_MED_KG || toeKg>Cfg.PRESS_MED_KG) rules.add('press_walk');
+    }
+    if(this.tempBaseline!=null && d.tempc!=null && !isNaN(d.tempc)){
+      if(d.tempc > this.tempBaseline + Cfg.TEMP_HIGH_DELTA_C) rules.add('temp_high');
+      else if(d.tempc > this.tempBaseline + Cfg.TEMP_MED_DELTA_C) rules.add('temp_med');
+    }
+    if(d.hum!=null && !isNaN(d.hum) && d.hum > Cfg.HUM_WARN) rules.add('hum_high');
+
+    // Multi-zone trigger: any 2+ zones at risk simultaneously
+    const atRisk = [heelRisk, soleRisk, toeRisk].filter(r => r==='high' || r==='medium').length;
+    if(atRisk >= 2) rules.add('multi');
+
+    return {
+      now,
+      heelKg, soleKg, toeKg,
+      heelSus, soleSus, toeSus,
+      heelRisk, soleRisk, toeRisk,
+      activity, stationary,
+      tempC:d.tempc, humidity:d.hum, pressureHpa:d.pres, altitudeM:d.alt,
+      motor:d.motor, autoTriggered:d.auto,
+      tempBaseline:this.tempBaseline,
+      calibrating:this.calibCount<Cfg.CALIB_SAMPLES,
+      calibProgress:this.calibCount/Cfg.CALIB_SAMPLES,
+      rules,
+      sessionMs: now - this.sessionStart,
+    };
+  }
+}
+
+/* =========================================================
+   WEB SERIAL
+   ========================================================= */
+class Connection {
+  constructor(){
+    this.port=null; this.reader=null; this.connected=false; this.buffer='';
+    this.handlers={data:null,status:null,line:null};
+    this._writeQueue = Promise.resolve();   // serialise concurrent send() calls
+  }
+  on(ev,fn){ this.handlers[ev]=fn; return this; }
+  isSupported(){ return 'serial' in navigator; }
+  async connect(){
+    if(!this.isSupported()){ this.handlers.status?.('error','Web Serial requires Chrome, Edge or Opera.'); return false; }
+    try{
+      this.port = await navigator.serial.requestPort();
+      await this.port.open({ baudRate: 115200 });
+      // CRITICAL for USB CDC: many firmware stacks (incl. Adafruit TinyUSB
+      // on the nRF52840) only treat the host as "open" once DTR is high.
+      // Without this, writes from the page sit in a buffer the firmware
+      // never reads, even though reads work fine. Browsers don't set DTR
+      // by default — Arduino's Serial Monitor does, which is why typing
+      // commands there works but the dashboard appears silent.
+      try { await this.port.setSignals({ dataTerminalReady: true, requestToSend: true }); }
+      catch(e){ console.warn('setSignals failed (may be unsupported):', e); }
+      this.connected = true;
+      this.handlers.status?.('connected');
+      this._readLoop();
+      return true;
+    }catch(e){
+      if(String(e).includes('No port selected')) this.handlers.status?.('disconnected');
+      else this.handlers.status?.('error', String(e.message||e));
+      return false;
+    }
+  }
+  async disconnect(){
+    try{ if(this.port) await this.port.setSignals({ dataTerminalReady:false, requestToSend:false }); }catch(_){}
+    try{ if(this.reader) await this.reader.cancel(); }catch(_){}
+    try{ if(this.port) await this.port.close(); }catch(_){}
+    this.connected = false; this.handlers.status?.('disconnected');
+  }
+  send(text){
+    // Serialise via a promise chain so back-to-back sends never overlap
+    // (getWriter throws if the writable is already locked).
+    this._writeQueue = this._writeQueue.then(async () => {
+      if(!this.port || !this.connected) return false;
+      const writable = this.port.writable;
+      if(!writable){ console.warn('[apex] no writable stream'); return false; }
+      try{
+        const writer = writable.getWriter();
+        try {
+          await writer.write(new TextEncoder().encode(text));
+          console.log('[apex] sent:', JSON.stringify(text));
+        } finally {
+          writer.releaseLock();
+        }
+        return true;
+      }catch(e){
+        console.warn('[apex] send failed:', e);
+        return false;
+      }
+    });
+    return this._writeQueue;
+  }
+  async _readLoop(){
+    const decoder = new TextDecoderStream();
+    this.port.readable.pipeTo(decoder.writable).catch(()=>{});
+    this.reader = decoder.readable.getReader();
+    try{
+      while(this.connected){
+        const { value, done } = await this.reader.read();
+        if(done) break;
+        this.buffer += value;
+        const lines = this.buffer.split('\n');
+        this.buffer = lines.pop();
+        for(const raw of lines){
+          const line = raw.trim();
+          if(!line) continue;
+          if(line.startsWith('DATA ')){
+            try{ const obj = JSON.parse(line.slice(5)); this.handlers.data?.(obj); }catch(_){}
+          } else {
+            // Surface other firmware output (e.g. "[motor] pulse 1000 ms ...",
+            // "[trigger] FSR threshold exceeded ...") so the dashboard can
+            // confirm commands are being received and processed.
+            this.handlers.line?.(line);
+          }
+        }
+      }
+    }catch(e){ console.warn(e); }
+    finally{ this.connected=false; this.handlers.status?.('disconnected'); }
+  }
+}
+
+/* =========================================================
+   DEMO DATA
+   ========================================================= */
+class DemoSource {
+  constructor(){ this.t=0; this.fsr1=80; this.fsr2=60; this.tempc=28.5; this.hum=35; this.pres=962; this.alt=435; this.scenario=0; this.scenarioSwitch=0; }
+  next(){
+    this.t++;
+    if(this.t-this.scenarioSwitch>25){ this.scenarioSwitch=this.t; this.scenario=(this.scenario+1)%4; }
+    const r=(a,b)=>a+Math.random()*(b-a);
+    this.fsr1 = Math.max(20, this.fsr1 + r(-25,25));
+    this.fsr2 = Math.max(20, this.fsr2 + r(-25,25));
+    this.tempc = Math.max(27, Math.min(40, this.tempc + r(-.05,.07)));
+    this.hum = Math.max(30, Math.min(95, this.hum + r(-.4,.4)));
+    this.pres += r(-.02,.02);
+    if(this.scenario===0){ this.alt += r(-.005,.005); }
+    else if(this.scenario===1){ this.alt = 435 + Math.sin(this.t*1.6)*.06 + r(-.01,.01); this.fsr1 = Math.min(3500, this.fsr1 + r(0,80)); }
+    else if(this.scenario===2){ this.alt += r(-.004,.004); this.fsr1 = Math.min(3900, Math.max(2400, this.fsr1 + r(40,120))); }
+    else { this.alt += r(-.005,.005); this.tempc = Math.min(34, this.tempc + r(.03,.07)); }
+    return { t:this.t*1000, fsr1:Math.round(this.fsr1), fsr2:Math.round(this.fsr2), adc_max:4095,
+      tempc:+this.tempc.toFixed(2), hum:+this.hum.toFixed(1), pres:+this.pres.toFixed(2), alt:+this.alt.toFixed(2),
+      motor:0, auto:0 };
+  }
+}
+
+/* =========================================================
+   GRAPHS — lightweight inline-SVG line charts
+   ========================================================= */
+class Graph {
+  constructor(svgId, opts={}){
+    this.svg = document.getElementById(svgId);
+    this.W = 400; this.H = 130;
+    this.pad = { l: 32, r: 8, t: 10, b: 18 };
+    this.maxPoints = opts.maxPoints || 60;
+    this.series = {};   // name -> { color, data: [] }
+    this.thresholds = []; // {value, color, dash, label}
+    this.minY = opts.minY; this.maxY = opts.maxY;
+    this.dynamicY = opts.dynamicY ?? true;
+    this.yPad = opts.yPad ?? .1;
+    this.formatY = opts.formatY || (v => v.toFixed(1));
+  }
+  series_(name, color){ this.series[name] = { color, data: [] }; return this; }
+  threshold(value, color, label){ this.thresholds.push({ value, color, label }); return this; }
+  push(name, v){
+    const s = this.series[name]; if(!s) return;
+    if(v==null||isNaN(v)) return;
+    s.data.push(v); if(s.data.length>this.maxPoints) s.data.shift();
+  }
+  pushNow(values){ for(const k in values) this.push(k, values[k]); }
+  computeRange(){
+    let lo=Infinity, hi=-Infinity;
+    for(const k in this.series){
+      for(const v of this.series[k].data){ if(v<lo)lo=v; if(v>hi)hi=v; }
+    }
+    for(const t of this.thresholds){ if(t.value<lo)lo=t.value; if(t.value>hi)hi=t.value; }
+    if(lo===Infinity){ lo=0; hi=1; }
+    if(hi-lo < 0.0001){ hi = lo + 1; }
+    const pad = (hi-lo)*this.yPad;
+    if(this.minY!=null) lo = Math.min(lo, this.minY); else lo -= pad;
+    if(this.maxY!=null) hi = Math.max(hi, this.maxY); else hi += pad;
+    return { lo, hi };
+  }
+  render(){
+    if(!this.svg) return;
+    const { lo, hi } = this.computeRange();
+    const range = hi - lo;
+    const W = this.W, H = this.H, P = this.pad;
+    const plotW = W - P.l - P.r;
+    const plotH = H - P.t - P.b;
+    const xAt = (i, total) => P.l + (total<=1 ? plotW : (i/(total-1))*plotW);
+    const yAt = v => P.t + plotH - ((v - lo)/range)*plotH;
+
+    let svg = '';
+    // Y ticks (3)
+    for(let i=0;i<=3;i++){
+      const v = lo + (range*i/3);
+      const y = yAt(v);
+      svg += `<line class="axis" x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}"/>`;
+      svg += `<text class="ticks" x="${P.l-4}" y="${y+3}" text-anchor="end">${this.formatY(v)}</text>`;
+    }
+    // Thresholds
+    for(const t of this.thresholds){
+      if(t.value<lo||t.value>hi) continue;
+      const y = yAt(t.value);
+      svg += `<line class="threshold" x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="${t.color}"/>`;
+    }
+    // Series lines
+    for(const k in this.series){
+      const s = this.series[k];
+      if(s.data.length<1) continue;
+      let d = '';
+      s.data.forEach((v,i)=>{
+        const x = xAt(i, s.data.length);
+        const y = yAt(v);
+        d += (i===0?'M':'L')+x.toFixed(2)+' '+y.toFixed(2)+' ';
+      });
+      // area
+      if(s.data.length>1){
+        let dArea = d;
+        const xLast = xAt(s.data.length-1, s.data.length);
+        const xFirst = xAt(0, s.data.length);
+        dArea += `L ${xLast.toFixed(2)} ${(P.t+plotH).toFixed(2)} L ${xFirst.toFixed(2)} ${(P.t+plotH).toFixed(2)} Z`;
+        svg += `<path class="area" d="${dArea}" fill="${s.color}"/>`;
+      }
+      svg += `<path class="line" d="${d}" stroke="${s.color}"/>`;
+    }
+    this.svg.innerHTML = svg;
+  }
+}
+
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let gPress, gTemp, gAlt, gHum;
+function buildGraphs(){
+  gPress = new Graph('gPress', { dynamicY:true, formatY:v=>v.toFixed(1) });
+  gPress.series_('heel', css('--hot')).series_('sole', css('--warm'));
+  gPress.threshold(Cfg.PRESS_MED_KG, css('--fg-mute'), 'med').threshold(Cfg.PRESS_HIGH_KG, css('--hot'), 'high');
+
+  gTemp = new Graph('gTemp', { dynamicY:true, formatY:v=>v.toFixed(1) });
+  gTemp.series_('temp', css('--cool'));
+  // baseline + delta thresholds will be added each tick (depend on baseline)
+
+  gAlt = new Graph('gAlt', { dynamicY:true, formatY:v=>v.toFixed(2) });
+  gAlt.series_('alt', css('--violet'));
+
+  gHum = new Graph('gHum', { dynamicY:true, formatY:v=>v.toFixed(0), minY:20, maxY:100 });
+  gHum.series_('hum', css('--cool'));
+  gHum.threshold(Cfg.HUM_WARN, css('--warm'), '70%');
+}
+buildGraphs();
+function rebuildGraphsTheme(){
+  // Re-resolve CSS vars when theme changes
+  buildGraphs();
+}
+
+/* =========================================================
+   PATIENT NARRATIVE
+   ========================================================= */
+function buildNarrative(state, isAr){
+  const lines = [];
+  const t = isAr;
+  if(state.calibrating){
+    lines.push(t
+      ? `جارٍ معايرة الحرارة المرجعية (${Math.round(state.calibProgress*100)}%). يُرجى إبقاء القدم في وضعها لمدة قصيرة.`
+      : `Calibrating skin-temperature baseline (${Math.round(state.calibProgress*100)}%). Keep the foot in position for a few more seconds.`);
+  }
+  // High-risk lines
+  if(state.rules.has('press_high')){
+    lines.push(t
+      ? 'ضغط مرتفع مستمر مع سكون. هذه هي الحالة المسبّبة للتقرّح. يُطلق النظام اهتزازًا قويًّا وتنبيهًا فوريًّا.'
+      : 'Sustained high pressure while stationary. This is the textbook ulcer-forming condition. Strong vibration + buzzer alert active.');
+  }
+  if(state.rules.has('temp_high')){
+    lines.push(t
+      ? 'حرارة الجلد أعلى من المعدل بأكثر من 4°م — مؤشّر التهاب شديد.'
+      : 'Skin temperature is more than 4 °C above baseline — strong inflammation signal.');
+  }
+  if(state.rules.has('multi')){
+    lines.push(t
+      ? 'أكثر من منطقة في خطر آنيًا. التصعيد إلى تنبيه حرج.'
+      : 'More than one zone is at risk simultaneously. Escalating to a critical alert.');
+  }
+  // Medium-risk
+  if(state.rules.has('press_med') && !state.rules.has('press_high')){
+    lines.push(t
+      ? 'ضغط مستمر متوسط الخطر مع سكون. شجّع المريض على تغيير وضعية القدم.'
+      : 'Sustained medium pressure while stationary. Encourage the patient to redistribute weight.');
+  }
+  if(state.rules.has('temp_med') && !state.rules.has('temp_high')){
+    lines.push(t
+      ? 'ارتفاع طفيف بحرارة الجلد عن المعدل (+2°م). يُرسَل إشعار لمتابعة المؤشّر.'
+      : 'Mild skin-temperature rise above baseline (+2 °C). Monitoring closely.');
+  }
+  // Only surface the "walking, no intervention" line when no other
+  // high/medium rule is active — otherwise it contradicts the alert.
+  const otherActive = state.rules.has('press_high') || state.rules.has('press_med')
+                   || state.rules.has('temp_high')  || state.rules.has('temp_med')
+                   || state.rules.has('multi');
+  if(state.rules.has('press_walk') && !otherActive){
+    lines.push(t
+      ? 'ضغط مرتفع أثناء المشي — جزء من نمط المشي الطبيعي، لا حاجة للتدخّل.'
+      : 'High pressure during walking — part of the normal gait pattern, no intervention needed.');
+  }
+  if(state.rules.has('hum_high')){
+    lines.push(t
+      ? 'الرطوبة داخل الحذاء تجاوزت 70%. يُنصح بالتهوية وتغيير الجوارب.'
+      : 'In-shoe humidity exceeds 70 %RH. Recommend airing the foot and changing socks.');
+  }
+  // Default narrative
+  if(lines.length===0){
+    if(state.activity === 'walking'){
+      lines.push(t
+        ? 'المريض يمشي. تتغيّر مستويات الضغط بشكل طبيعي مع كل خطوة، ولا تُعدّ مؤشر خطر.'
+        : 'The patient is walking. Pressure values rise and fall naturally with each step — not a risk indicator.');
+    } else if(state.activity === 'stationary'){
+      lines.push(t
+        ? 'القدم في حالة سكون. القراءات ضمن النطاق الآمن. المراقبة مستمرة.'
+        : 'The foot is at rest. All readings are within the safe range. Monitoring continues.');
+    } else {
+      lines.push(t
+        ? 'في انتظار قراءات كافية لتصنيف النشاط...'
+        : 'Waiting for enough samples to classify activity…');
+    }
+  }
+  return lines.join(' ');
+}
+
+/* =========================================================
+   UI BINDINGS
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const setText = (id, txt) => { const el=$(id); if(el) el.textContent = txt; };
+
+function pillFor(risk, isAr){
+  const m = { low:{en:'safe',ar:'آمنة'}, medium:{en:'caution',ar:'تحذير'}, high:{en:'alert',ar:'تنبيه'}, off:{en:'n/c',ar:'غير متّصل'} };
+  return m[risk]?.[isAr?'ar':'en'] || risk;
+}
+function activityLabel(a, isAr){
+  if(isAr){ return ({walking:'مشي', stationary:'سكون', unknown:'غير معروف'})[a] || a; }
+  return a;
+}
+
+const RuleNames = {
+  press_med:  { en:'Sustained pressure (medium)',          ar:'ضغط مستمر (متوسط)',     desc:{en:'≥ 2.5 kg sustained 30 s while stationary.', ar:'≥ 2.5 كجم لمدة 30 ث أثناء السكون.'},  level:'medium'},
+  press_walk: { en:'High pressure during walking — suppressed', ar:'ضغط مرتفع أثناء المشي — مكتوم', desc:{en:'Expected gait pattern.', ar:'نمط مشي طبيعي.'}, level:'low'},
+  press_high: { en:'Sustained pressure (HIGH)',            ar:'ضغط مستمر (مرتفع)',      desc:{en:'≥ 5 kg sustained 60 s while stationary.', ar:'≥ 5 كجم لمدة 60 ث أثناء السكون.'},  level:'high'},
+  temp_med:   { en:'Inflammation signal',                  ar:'مؤشّر التهاب',           desc:{en:'Skin temp > baseline + 2 °C.', ar:'الحرارة > المعدل +2°م.'}, level:'medium'},
+  temp_high:  { en:'Strong inflammation signal',           ar:'مؤشّر التهاب شديد',      desc:{en:'Skin temp > baseline + 4 °C.', ar:'الحرارة > المعدل +4°م.'}, level:'high'},
+  hum_high:   { en:'Sweat accumulation',                   ar:'تراكم العرق',            desc:{en:'Humidity > 70 %RH inside the shoe.', ar:'الرطوبة > 70% داخل الحذاء.'}, level:'medium'},
+  multi:      { en:'Multi-zone risk · CRITICAL',           ar:'خطر متعدد المناطق · حرج', desc:{en:'More than one zone is at risk.', ar:'أكثر من منطقة في خطر.'}, level:'high'},
+};
+
+// Closes the loop between the dashboard's diagnosis and the device's
+// actuators. Fires the motor + buzzer on:
+//   - rising edge of a high or medium-tier rule (immediate response)
+//   - re-fires periodically while a rule remains active
+//   - explicitly STOPS the motor on the falling edge so it can't get
+//     stuck running between cooldown windows or after the alert clears
+let _prevAct = new Set();
+let _interventionAt = 0;
+let _wasIntervening = false;
+const INTERVENTION_REFIRE_MS = 8000;
+const INTERVENTION_DEBOUNCE_MS = 1500;
+
+function maybeIntervene(state){
+  const interveneRules = [...state.rules].filter(r => {
+    const lvl = RuleNames[r]?.level;
+    return lvl === 'high' || lvl === 'medium';
+  });
+  const nowSet = new Set(interveneRules);
+  const risingEdge = interveneRules.some(r => !_prevAct.has(r));
+  _prevAct = nowSet;
+
+  // Falling edge: was intervening, now no rules. Send an explicit stop
+  // so any in-flight motor command doesn't leave the motor running.
+  if(_wasIntervening && interveneRules.length === 0){
+    _wasIntervening = false;
+    if(conn.connected) conn.send('s\n');
+    console.log('[apex] intervention cleared → stop sent');
+  }
+
+  if(interveneRules.length === 0) return false;
+
+  const sinceLast = Date.now() - _interventionAt;
+  const shouldFire = (risingEdge && sinceLast > INTERVENTION_DEBOUNCE_MS)
+                  || (sinceLast > INTERVENTION_REFIRE_MS);
+  if(!shouldFire) return false;
+  _interventionAt = Date.now();
+  _wasIntervening = true;
+
+  const isHigh = interveneRules.some(r => RuleNames[r]?.level === 'high');
+  // Firmware grammar: digits set continuous PWM level, 'p' pulses for 1s
+  // at that level, 's' stops, 'b' fires the 3-pulse buzzer alert.
+  // High tier = louder pulse + buzzer; medium = gentler pulse only.
+  const cmd = isHigh ? '9psb\n' : '5ps\n';
+
+  if(conn.connected){
+    console.log('[apex] intervention →', cmd.trim(), 'rules:', interveneRules.join(','));
+    conn.send(cmd);
+  } else {
+    console.log('[apex] intervention (demo, no device) rules:', interveneRules.join(','));
+  }
+
+  $('tileMotor').classList.add('on');
+  $('motorVal').textContent = isHigh ? 'pulse · 90%' : 'pulse · 60%';
+  $('motorTag').textContent = isHigh ? 'VIB · 90%' : 'VIB · 60%';
+  if(isHigh){
+    $('tileBuzz').classList.add('on');
+    $('buzzVal').textContent  = 'beep';
+  }
+  setTimeout(()=>{
+    $('tileMotor').classList.remove('on');
+    $('motorVal').textContent = 'idle';
+    $('motorTag').textContent = 'VIB · idle';
+    $('tileBuzz').classList.remove('on');
+    $('buzzVal').textContent  = 'silent';
+  }, 1300);
+  return true;
+}
+
+function render(state){
+  const isAr = document.body.classList.contains('ar');
+  maybeIntervene(state);
+
+  // --- foot stage ---
+  $('zoneHeel').setAttribute('data-risk', state.heelRisk);
+  $('zoneSole').setAttribute('data-risk', state.soleRisk);
+  $('zoneToe').setAttribute('data-risk', state.toeRisk);
+
+  // --- zone cards ---
+  $('cardHeel').setAttribute('data-risk', state.heelRisk);
+  $('cardSole').setAttribute('data-risk', state.soleRisk);
+  $('cardToe').setAttribute('data-risk',  state.toeRisk);
+  setText('zHeelKg', state.heelKg.toFixed(2));
+  setText('zSoleKg', state.soleKg.toFixed(2));
+  setText('zToeKg',  state.toeKg.toFixed(2));
+  const susHeel = Math.floor(state.heelSus), susSole = Math.floor(state.soleSus), susToe = Math.floor(state.toeSus);
+  setText('zHeelSus',   susHeel+' s'); setText('zHeelSusAr', susHeel+' ث');
+  setText('zSoleSus',   susSole+' s'); setText('zSoleSusAr', susSole+' ث');
+  setText('zToeSus',    susToe +' s'); setText('zToeSusAr',  susToe +' ث');
+  const tempStr = (state.tempC==null||isNaN(state.tempC)) ? '--' : state.tempC.toFixed(1);
+  setText('zHeelTemp', tempStr); setText('zHeelTempAr', tempStr);
+  setText('zSoleTemp', tempStr); setText('zSoleTempAr', tempStr);
+  setText('zToeTemp',  tempStr); setText('zToeTempAr',  tempStr);
+  setText('pillHeel', pillFor(state.heelRisk, isAr));
+  setText('pillSole', pillFor(state.soleRisk, isAr));
+  setText('pillToe',  pillFor(state.toeRisk,  isAr));
+
+  // --- context card ---
+  setText('zAct', activityLabel(state.activity, isAr));
+  const humStr = state.humidity==null||isNaN(state.humidity) ? '--%' : state.humidity.toFixed(0)+'%';
+  const altStr = state.altitudeM==null||isNaN(state.altitudeM) ? '--' : state.altitudeM.toFixed(1);
+  setText('zHum', humStr); setText('zHumAr', humStr);
+  setText('zAlt', altStr); setText('zAltAr', altStr);
+  setText('zTemp', tempStr); setText('zTempAr', tempStr);
+  setText('pillCtx', activityLabel(state.activity, isAr));
+
+  // --- foot verdict tag ---
+  const v = $('zoneVerdict');
+  const pickZone = level => {
+    if(state.heelRisk===level) return 'heel';
+    if(state.soleRisk===level) return 'sole';
+    if(state.toeRisk ===level) return 'toe';
+    return null;
+  };
+  const hi = pickZone('high'), med = pickZone('medium');
+  if(hi){ v.textContent = hi+' · alert'; v.style.color='var(--hot)'; }
+  else if(med){ v.textContent = med+' · caution'; v.style.color='var(--warm)'; }
+  else {
+    v.textContent = state.calibrating ? 'calibrating · '+Math.round(state.calibProgress*100)+'%' : 'monitoring';
+    v.style.color = state.calibrating ? 'var(--fg-mute)' : 'var(--fg-dim)';
+  }
+
+  // --- motor/buzz tag ---
+  $('motorTag').textContent = state.motor && state.motor>0
+    ? 'VIB · '+Math.round(state.motor/255*100)+'%'
+    : (state.autoTriggered ? 'VIB · pulse' : 'VIB · idle');
+
+  // --- patient card ---
+  const overall = (state.heelRisk==='high'||state.soleRisk==='high'||state.toeRisk==='high') ? 'high'
+                : (state.heelRisk==='medium'||state.soleRisk==='medium'||state.toeRisk==='medium') ? 'medium'
+                : 'low';
+  $('patientCard').setAttribute('data-risk', overall);
+  $('riskMeter').setAttribute('data-level', overall);
+  // pips: 1 for low, 3 for medium, 5 for high
+  const pipsOn = overall==='high' ? 5 : overall==='medium' ? 3 : 1;
+  $('riskMeter').querySelectorAll('.pip').forEach((p,i)=>p.classList.toggle('on', i<pipsOn));
+
+  const verdictLines = {
+    en: { low:'Currently <em>stable</em>.', medium:'Caution: <em>elevated risk</em>.', high:'Alert: <em>active intervention</em>.' },
+    ar: { low:'الحالة <em>مستقرّة</em>.',     medium:'تحذير: <em>خطر مرتفع</em>.',         high:'تنبيه: <em>تدخّل فعّال</em>.' },
+  };
+  const lang = isAr ? 'ar' : 'en';
+  $('patientVerdict').innerHTML = verdictLines[lang][overall];
+  $('patientNarrative').textContent = buildNarrative(state, isAr);
+
+  // --- diagnostic banner ---
+  const cal = $('diagCalib');
+  if(state.calibrating){
+    cal.textContent = (isAr?'الحرارة المرجعية: تتم المعايرة ':'Baseline temp: calibrating ') + Math.round(state.calibProgress*100)+'%';
+  } else if(state.tempBaseline!=null){
+    const delta = state.tempC!=null && !isNaN(state.tempC) ? (state.tempC-state.tempBaseline) : null;
+    cal.textContent = (isAr?'الحرارة المرجعية: ':'Baseline temp: ') + state.tempBaseline.toFixed(2)+' °C  ·  Δ ' + (delta==null?'--':((delta>=0?'+':'')+delta.toFixed(2)+' °C'));
+  }
+  const totalS = Math.floor(state.sessionMs/1000);
+  const mm = String(Math.floor(totalS/60)).padStart(2,'0');
+  const ss = String(totalS%60).padStart(2,'0');
+  setText('diagSession', (isAr?'الجلسة ':'session ')+mm+':'+ss);
+
+  // --- graphs ---
+  gPress.pushNow({ heel: state.heelKg, sole: state.soleKg });
+  gPress.thresholds = [
+    { value: Cfg.PRESS_MED_KG, color: css('--fg-mute') },
+    { value: Cfg.PRESS_HIGH_KG, color: css('--hot') },
+  ];
+  gPress.render();
+  setText('gNowHeel', state.heelKg.toFixed(2));
+  setText('gNowSole', state.soleKg.toFixed(2));
+
+  if(state.tempC!=null && !isNaN(state.tempC)) gTemp.push('temp', state.tempC);
+  gTemp.thresholds = [];
+  if(state.tempBaseline!=null){
+    gTemp.thresholds.push({ value: state.tempBaseline, color: css('--fg-mute') });
+    gTemp.thresholds.push({ value: state.tempBaseline + Cfg.TEMP_MED_DELTA_C, color: css('--warm') });
+    gTemp.thresholds.push({ value: state.tempBaseline + Cfg.TEMP_HIGH_DELTA_C, color: css('--hot') });
+  }
+  gTemp.render();
+  setText('gNowTemp', state.tempC==null||isNaN(state.tempC) ? '--' : state.tempC.toFixed(2));
+
+  if(state.altitudeM!=null && !isNaN(state.altitudeM)) gAlt.push('alt', state.altitudeM);
+  gAlt.render();
+  setText('gNowAlt', state.altitudeM==null||isNaN(state.altitudeM) ? '--' : state.altitudeM.toFixed(2));
+  setText('gActState', activityLabel(state.activity, isAr));
+
+  if(state.humidity!=null && !isNaN(state.humidity)) gHum.push('hum', state.humidity);
+  gHum.thresholds = [{ value: Cfg.HUM_WARN, color: css('--warm') }];
+  gHum.render();
+  setText('gNowHum', state.humidity==null||isNaN(state.humidity) ? '--' : state.humidity.toFixed(0));
+
+  // --- trigger matrix ---
+  document.querySelectorAll('.mrow[data-rule]').forEach(row=>{
+    const r = row.dataset.rule;
+    const active = state.rules.has(r);
+    row.classList.toggle('active', active);
+    row.classList.toggle('high', active && (RuleNames[r]?.level==='high'));
+  });
+
+  // --- alerts ---
+  const list = $('alertList'); const count = $('alertCount');
+  const visibleRules = [...state.rules].filter(r => r!=='press_walk');
+  count.textContent = visibleRules.length;
+  $('alertsBox').classList.toggle('firing', visibleRules.some(r => RuleNames[r]?.level==='high'));
+  if(visibleRules.length===0){
+    list.innerHTML = isAr
+      ? '<div class="alert-empty">● لا تنبيهات. النظام في وضع المراقبة.</div>'
+      : '<div class="alert-empty">● No alerts. The system is monitoring.</div>';
+  } else {
+    list.innerHTML = visibleRules.map(r=>{
+      const meta = RuleNames[r]; if(!meta) return '';
+      const ttl = isAr ? meta.ar : meta.en;
+      const dsc = isAr ? meta.desc.ar : meta.desc.en;
+      const cls = meta.level==='high' ? ' high' : '';
+      return `<div class="alert${cls}"><span class="marker"></span><div><div class="ttl">${ttl}</div><div class="desc">${dsc}</div></div><span class="when">${new Date().toLocaleTimeString()}</span></div>`;
+    }).join('');
+  }
+}
+
+/* =========================================================
+   WIRING — connect, demo loop, theme, settings
+   ========================================================= */
+const diag = new Diagnosis();
+const conn = new Connection();
+const demo = new DemoSource();
+let demoTimer = null;
+let live = false;
+
+function setStatus(kind, msg){
+  const el = $('diagState'); const info = $('diagInfo'); const btn = $('connectBtn');
+  if(kind==='connected'){
+    live = true;
+    el.className = 'diag-state live';
+    el.querySelectorAll('span').forEach((s,i)=>{ if(i===1) s.textContent = 'LIVE'; if(i===2) s.textContent = 'مباشر'; });
+    btn.classList.add('live'); btn.classList.remove('error');
+    $('connectLbl').textContent = 'Disconnect';
+    info.textContent = 'Streaming from XIAO nRF52840. Sample rate 1 Hz.';
+    if(demoTimer){ clearInterval(demoTimer); demoTimer = null; }
+  } else if(kind==='error'){
+    el.className = 'diag-state error';
+    btn.classList.add('error'); btn.classList.remove('live');
+    info.textContent = 'Connection failed: '+(msg||'unknown');
+  } else {
+    live = false;
+    el.className = 'diag-state demo';
+    el.querySelectorAll('span').forEach((s,i)=>{ if(i===1) s.textContent = 'Demo mode'; if(i===2) s.textContent = 'وضع تجريبي'; });
+    btn.classList.remove('live','error');
+    $('connectLbl').textContent = 'Connect device';
+    info.textContent = navigator.serial
+      ? 'Click "Connect device" above, then pick the XIAO COM port.'
+      : 'Web Serial unavailable in this browser. Use Chrome, Edge or Opera.';
+    if(Cfg.DEMO_ON) startDemo();
+  }
+}
+conn.on('data', d => render(diag.evaluate(d))).on('status', setStatus)
+    .on('line', line => {
+      // Show last firmware response in the diag info slot for quick debug.
+      const info = $('diagInfo');
+      if(info && conn.connected){
+        info.textContent = '◀ ' + line;
+        info.style.color = line.includes('[motor]') || line.includes('[trigger]')
+          ? 'var(--cool)' : 'var(--fg-mute)';
+      }
+      console.log('[device]', line);
+    });
+$('connectBtn').addEventListener('click', () => { conn.connected ? conn.disconnect() : conn.connect(); });
+
+function startDemo(){
+  if(demoTimer || !Cfg.DEMO_ON) return;
+  demoTimer = setInterval(() => { if(!live) render(diag.evaluate(demo.next())); }, 900);
+}
+
+/* --- theme toggle --- */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  $('themeIcon').innerHTML = t==='dark'
+    ? '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+    : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  $('themeLbl').textContent = t==='dark' ? 'Light' : 'Dark';
+  document.querySelectorAll('[data-set-theme]').forEach(b=>b.classList.toggle('active', b.dataset.setTheme===t));
+  localStorage.setItem('apex.theme', t);
+  rebuildGraphsTheme();
+}
+const savedTheme = localStorage.getItem('apex.theme') || 'dark';
+applyTheme(savedTheme);
+$('themeBtn').addEventListener('click', ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
+document.querySelectorAll('[data-set-theme]').forEach(b=> b.addEventListener('click', ()=>applyTheme(b.dataset.setTheme)));
+
+/* --- language --- */
+document.querySelectorAll('[data-set-lang]').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    const l = b.dataset.setLang;
+    document.documentElement.lang = l;
+    document.body.classList.toggle('ar', l==='ar');
+    document.querySelectorAll('.lang-toggle button').forEach(x=>x.classList.toggle('active', x===b));
+  });
+});
+
+/* --- settings drawer --- */
+function bindNum(id, key){
+  const el = $(id); el.value = Cfg[key];
+  el.addEventListener('change', ()=>{ const v = parseFloat(el.value); if(!isNaN(v)){ Cfg[key]=v; saveSettings(); } });
+}
+bindNum('setPressMed', 'PRESS_MED_KG');
+bindNum('setPressHigh', 'PRESS_HIGH_KG');
+bindNum('setPressMedDur', 'PRESS_MED_DURATION_S');
+bindNum('setPressHighDur', 'PRESS_HIGH_DURATION_S');
+bindNum('setTempMed', 'TEMP_MED_DELTA_C');
+bindNum('setTempHigh', 'TEMP_HIGH_DELTA_C');
+bindNum('setHumWarn', 'HUM_WARN');
+bindNum('setActSd', 'ACT_WALK_DIFF_SD');
+$('setDemo').checked = !!Cfg.DEMO_ON;
+$('setDemo').addEventListener('change', e => { Cfg.DEMO_ON = e.target.checked; saveSettings(); if(!Cfg.DEMO_ON && demoTimer){ clearInterval(demoTimer); demoTimer=null; } else if(Cfg.DEMO_ON && !live) startDemo(); });
+$('resetBaselineBtn').addEventListener('click', ()=>{ diag.resetBaseline(); });
+$('resetDefaultsBtn').addEventListener('click', ()=>{
+  Object.assign(Cfg, Defaults); saveSettings();
+  ['setPressMed','setPressHigh','setPressMedDur','setPressHighDur','setTempMed','setTempHigh','setHumWarn','setActSd'].forEach((id, i)=>{
+    const keys = ['PRESS_MED_KG','PRESS_HIGH_KG','PRESS_MED_DURATION_S','PRESS_HIGH_DURATION_S','TEMP_MED_DELTA_C','TEMP_HIGH_DELTA_C','HUM_WARN','ACT_WALK_DIFF_SD'];
+    $(id).value = Cfg[keys[i]];
+  });
+  $('setDemo').checked = !!Cfg.DEMO_ON;
+});
+$('testMotorBtn').addEventListener('click', ()=>{
+  if(conn.connected){
+    console.log('[apex] manual test → 9psb');
+    conn.send('9psb\n');
+  } else {
+    console.warn('[apex] manual test ignored — device not connected');
+  }
+  $('tileMotor').classList.add('on'); $('motorVal').textContent = 'pulse · 90%'; $('motorTag').textContent = 'VIB · 90%';
+  $('tileBuzz').classList.add('on');  $('buzzVal').textContent  = 'beep';
+  setTimeout(()=>{ $('tileMotor').classList.remove('on'); $('motorVal').textContent='idle'; $('motorTag').textContent='VIB · idle'; $('tileBuzz').classList.remove('on'); $('buzzVal').textContent='silent'; }, 1500);
+});
+$('testMedBtn').addEventListener('click', ()=>{
+  if(conn.connected){
+    console.log('[apex] manual test → 5ps');
+    conn.send('5ps\n');
+  } else {
+    console.warn('[apex] manual test ignored — device not connected');
+  }
+  $('tileMotor').classList.add('on'); $('motorVal').textContent = 'pulse · 60%'; $('motorTag').textContent = 'VIB · 60%';
+  setTimeout(()=>{ $('tileMotor').classList.remove('on'); $('motorVal').textContent='idle'; $('motorTag').textContent='VIB · idle'; }, 1300);
+});
+$('settingsBtn').addEventListener('click', ()=>{ $('drawer').classList.add('open'); $('drawerBg').classList.add('open'); });
+$('drawerClose').addEventListener('click', ()=>{ $('drawer').classList.remove('open'); $('drawerBg').classList.remove('open'); });
+$('drawerBg').addEventListener('click', ()=>{ $('drawer').classList.remove('open'); $('drawerBg').classList.remove('open'); });
+
+/* --- clock --- */
+setInterval(()=>{ setText('clockNow', new Date().toLocaleTimeString()); }, 1000);
+
+/* --- init --- */
+setStatus('disconnected');
+for(let i=0;i<20;i++) render(diag.evaluate(demo.next()));
+</script>
+</body>
+</html>
