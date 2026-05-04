@@ -396,10 +396,15 @@ body.ar [data-ar]{display:initial}
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       <span class="lbl" data-en>Settings</span><span class="lbl" data-ar>الإعدادات</span>
     </button>
-    <button id="connectBtn" class="connect-btn" type="button">
+    <button id="connectBtn" class="connect-btn" type="button" title="USB cable (Web Serial)">
       <span class="led"></span>
-      <span data-en id="connectLbl">Connect device</span>
-      <span data-ar>توصيل الجهاز</span>
+      <span data-en id="connectLbl">USB</span>
+      <span data-ar id="connectLblAr">USB</span>
+    </button>
+    <button id="connectBleBtn" class="connect-btn" type="button" title="Wireless (Web Bluetooth)">
+      <span class="led"></span>
+      <span data-en id="connectBleLbl">Bluetooth</span>
+      <span data-ar id="connectBleLblAr">بلوتوث</span>
     </button>
     <div class="lang-toggle">
       <button class="active" data-set-lang="en">EN</button>
@@ -429,8 +434,8 @@ body.ar [data-ar]{display:initial}
       <span class="led"></span>
       <span data-en>Demo mode</span><span data-ar>وضع تجريبي</span>
     </span>
-    <span class="diag-info" id="diagInfo" data-en>Click "Connect device" to stream from the XIAO over USB.</span>
-    <span class="diag-info" data-ar>انقر "توصيل الجهاز" لبثّ القراءات من XIAO عبر USB.</span>
+    <span class="diag-info" id="diagInfo" data-en>Click USB or Bluetooth above to start streaming from the XIAO.</span>
+    <span class="diag-info" data-ar>انقر USB أو Bluetooth أعلاه لبدء البث من جهاز XIAO.</span>
     <div class="diag-banner-r">
       <span class="diag-info" id="diagCalib" data-en>Baseline temp: not yet calibrated</span>
       <span class="diag-info" data-ar>الحرارة المرجعية: لم تُعايَر بعد</span>
@@ -708,8 +713,8 @@ body.ar [data-ar]{display:initial}
   </div>
 
   <div class="minfoot">
-    <span data-en>XIAO nRF52840 Sense Plus · Web Serial · 1 Hz sampling</span>
-    <span data-ar>XIAO nRF52840 Sense Plus · Web Serial · أخذ عيّنات بمعدل 1 هرتز</span>
+    <span data-en>XIAO nRF52840 Sense Plus · Web Serial / Web Bluetooth · 1 Hz sampling</span>
+    <span data-ar>XIAO nRF52840 Sense Plus · Web Serial / Web Bluetooth · أخذ عيّنات بمعدل 1 هرتز</span>
     <span data-en>Research prototype — not a regulated medical device.</span>
     <span data-ar>نموذج بحثي — ليس جهازًا طبيًا معتمدًا.</span>
   </div>
@@ -1044,6 +1049,122 @@ class Connection {
       }
     }catch(e){ console.warn(e); }
     finally{ this.connected=false; this.handlers.status?.('disconnected'); }
+  }
+}
+
+/* =========================================================
+   BLE CONNECTION (Web Bluetooth, Nordic UART Service)
+   Mirrors the Connection API exactly — same handlers (data/status/line),
+   same send(text) contract — so the rest of the app doesn't care which
+   transport is in use.
+   ========================================================= */
+class BleConnection {
+  // Nordic UART Service UUIDs (Adafruit Bluefruit BLEUart on the firmware
+  // side advertises this exact triple; the IDs are lower-cased here because
+  // Web Bluetooth requires the canonical lowercase form).
+  static SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  static TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';  // device -> central, NOTIFY
+  static RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';  // central -> device, WRITE
+
+  constructor(){
+    this.device = null; this.server = null; this.service = null;
+    this.txChar = null; this.rxChar = null;
+    this.connected = false; this.buffer = '';
+    this.handlers = { data:null, status:null, line:null };
+    this._writeQueue = Promise.resolve();
+    this._onDisconnected = () => {
+      this.connected = false;
+      this.handlers.status?.('disconnected');
+    };
+  }
+  on(ev, fn){ this.handlers[ev] = fn; return this; }
+  isSupported(){ return 'bluetooth' in navigator; }
+
+  async connect(){
+    if(!this.isSupported()){
+      this.handlers.status?.('error','Web Bluetooth requires Chrome / Edge / Opera over HTTPS.');
+      return false;
+    }
+    try{
+      // Filter on namePrefix so only our shoe firmware shows up in the chooser.
+      // optionalServices is required for Web Bluetooth to grant access to NUS.
+      this.device = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: 'SmartFootShoe' }],
+        optionalServices: [BleConnection.SERVICE_UUID],
+      });
+      this.device.addEventListener('gattserverdisconnected', this._onDisconnected);
+
+      this.server  = await this.device.gatt.connect();
+      this.service = await this.server.getPrimaryService(BleConnection.SERVICE_UUID);
+      this.txChar  = await this.service.getCharacteristic(BleConnection.TX_UUID);
+      this.rxChar  = await this.service.getCharacteristic(BleConnection.RX_UUID);
+
+      await this.txChar.startNotifications();
+      this.txChar.addEventListener('characteristicvaluechanged', e => this._onNotify(e));
+
+      this.connected = true;
+      this.handlers.status?.('connected');
+      return true;
+    } catch(e){
+      const msg = String(e?.message || e);
+      // The chooser dialog throws "User cancelled" / "NotFoundError" when
+      // the user closes it — that's not an error, that's a no-op.
+      if(/cancel|NotFoundError|chosen/i.test(msg)) this.handlers.status?.('disconnected');
+      else this.handlers.status?.('error', msg);
+      return false;
+    }
+  }
+
+  async disconnect(){
+    try{ if(this.txChar) await this.txChar.stopNotifications(); }catch(_){}
+    try{ if(this.device?.gatt?.connected) this.device.gatt.disconnect(); }catch(_){}
+    this.connected = false;
+    this.handlers.status?.('disconnected');
+  }
+
+  send(text){
+    // Same write-queue pattern as the Web Serial class, so two near-
+    // simultaneous send() calls (e.g. rising-edge "9psb" + "s" on falling
+    // edge a moment later) don't fight over the GATT write.
+    this._writeQueue = this._writeQueue.then(async () => {
+      if(!this.connected || !this.rxChar) return false;
+      try{
+        const data = new TextEncoder().encode(text);
+        // writeValueWithoutResponse is faster (no ACK round-trip) and
+        // appropriate for our 1-5 byte command strings. Fall back to the
+        // ACKed write on browsers / devices that don't support it.
+        if(this.rxChar.writeValueWithoutResponse){
+          await this.rxChar.writeValueWithoutResponse(data);
+        } else {
+          await this.rxChar.writeValue(data);
+        }
+        console.log('[apex/ble] sent:', JSON.stringify(text));
+        return true;
+      }catch(e){
+        console.warn('[apex/ble] send failed:', e);
+        return false;
+      }
+    });
+    return this._writeQueue;
+  }
+
+  _onNotify(event){
+    // Each notify can carry up to (MTU - 3) bytes. Our DATA line is
+    // ~140 chars, so it arrives split across several events. Buffer
+    // until we see newlines, then dispatch each complete line.
+    const text = new TextDecoder().decode(event.target.value);
+    this.buffer += text;
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop();
+    for(const raw of lines){
+      const line = raw.trim();
+      if(!line) continue;
+      if(line.startsWith('DATA ')){
+        try{ const obj = JSON.parse(line.slice(5)); this.handlers.data?.(obj); }catch(_){}
+      } else {
+        this.handlers.line?.(line);
+      }
+    }
   }
 }
 
@@ -1496,49 +1617,99 @@ function render(state){
    WIRING — connect, demo loop, theme, settings
    ========================================================= */
 const diag = new Diagnosis();
-const conn = new Connection();
+// Two transports, same handler interface. `conn` is mutable and points
+// at whichever the user picked last. All downstream code (commands,
+// disconnect, etc.) just goes through `conn` without caring which it is.
+const serialConn = new Connection();
+const bleConn    = new BleConnection();
+let conn = serialConn;
 const demo = new DemoSource();
 let demoTimer = null;
 let live = false;
 
 function setStatus(kind, msg){
-  const el = $('diagState'); const info = $('diagInfo'); const btn = $('connectBtn');
+  const el = $('diagState'); const info = $('diagInfo');
+  const usbBtn = $('connectBtn');
+  const bleBtn = $('connectBleBtn');
+  // Decide which button represents the current transport so we paint the
+  // live/error state on the right one and keep the other one neutral.
+  const activeBtn  = (conn === bleConn) ? bleBtn  : usbBtn;
+  const passiveBtn = (conn === bleConn) ? usbBtn  : bleBtn;
+  const activeLblIds = (conn === bleConn) ? ['connectBleLbl','connectBleLblAr'] : ['connectLbl','connectLblAr'];
+
   if(kind==='connected'){
     live = true;
     el.className = 'diag-state live';
     el.querySelectorAll('span').forEach((s,i)=>{ if(i===1) s.textContent = 'LIVE'; if(i===2) s.textContent = 'مباشر'; });
-    btn.classList.add('live'); btn.classList.remove('error');
-    $('connectLbl').textContent = 'Disconnect';
-    info.textContent = 'Streaming from XIAO nRF52840. Sample rate 1 Hz.';
+    activeBtn.classList.add('live'); activeBtn.classList.remove('error');
+    passiveBtn.classList.remove('live','error');
+    passiveBtn.disabled = true;
+    $(activeLblIds[0]).textContent = 'Disconnect';
+    $(activeLblIds[1]).textContent = 'قطع';
+    info.textContent = (conn === bleConn)
+      ? 'Streaming from SmartFootShoe over Bluetooth. Sample rate 1 Hz.'
+      : 'Streaming from XIAO nRF52840 over USB. Sample rate 1 Hz.';
     if(demoTimer){ clearInterval(demoTimer); demoTimer = null; }
   } else if(kind==='error'){
     el.className = 'diag-state error';
-    btn.classList.add('error'); btn.classList.remove('live');
+    activeBtn.classList.add('error'); activeBtn.classList.remove('live');
+    passiveBtn.disabled = false;
     info.textContent = 'Connection failed: '+(msg||'unknown');
   } else {
     live = false;
     el.className = 'diag-state demo';
     el.querySelectorAll('span').forEach((s,i)=>{ if(i===1) s.textContent = 'Demo mode'; if(i===2) s.textContent = 'وضع تجريبي'; });
-    btn.classList.remove('live','error');
-    $('connectLbl').textContent = 'Connect device';
-    info.textContent = navigator.serial
-      ? 'Click "Connect device" above, then pick the XIAO COM port.'
-      : 'Web Serial unavailable in this browser. Use Chrome, Edge or Opera.';
+    usbBtn.classList.remove('live','error');
+    bleBtn.classList.remove('live','error');
+    usbBtn.disabled = false;
+    bleBtn.disabled = false;
+    $('connectLbl').textContent     = 'USB';
+    $('connectLblAr').textContent   = 'USB';
+    $('connectBleLbl').textContent  = 'Bluetooth';
+    $('connectBleLblAr').textContent= 'بلوتوث';
+    const haveSerial = 'serial' in navigator;
+    const haveBle    = 'bluetooth' in navigator;
+    if(!haveSerial && !haveBle){
+      info.textContent = 'Neither Web Serial nor Web Bluetooth are available. Use Chrome, Edge or Opera.';
+    } else if(!haveSerial){
+      info.textContent = 'Web Serial unavailable. Use Bluetooth, or open in Chrome / Edge / Opera.';
+    } else if(!haveBle){
+      info.textContent = 'Web Bluetooth unavailable. Use USB, or open in Chrome / Edge / Opera over HTTPS.';
+    } else {
+      info.textContent = 'Pick USB to plug in the XIAO, or Bluetooth to pair with SmartFootShoe.';
+    }
     if(Cfg.DEMO_ON) startDemo();
   }
 }
-conn.on('data', d => render(diag.evaluate(d))).on('status', setStatus)
-    .on('line', line => {
-      // Show last firmware response in the diag info slot for quick debug.
-      const info = $('diagInfo');
-      if(info && conn.connected){
-        info.textContent = '◀ ' + line;
-        info.style.color = line.includes('[motor]') || line.includes('[trigger]')
-          ? 'var(--cool)' : 'var(--fg-mute)';
-      }
-      console.log('[device]', line);
-    });
-$('connectBtn').addEventListener('click', () => { conn.connected ? conn.disconnect() : conn.connect(); });
+
+// Forward firmware text lines (e.g. "[motor] pulse 1000 ms ..."). Same
+// handler for both transports so debug output looks identical.
+function onLine(line){
+  const info = $('diagInfo');
+  if(info && conn.connected){
+    info.textContent = '◀ ' + line;
+    info.style.color = line.includes('[motor]') || line.includes('[trigger]')
+      ? 'var(--cool)' : 'var(--fg-mute)';
+  }
+  console.log('[device]', line);
+}
+
+[serialConn, bleConn].forEach(c => {
+  c.on('data', d => render(diag.evaluate(d)))
+   .on('status', setStatus)
+   .on('line', onLine);
+});
+
+$('connectBtn').addEventListener('click', () => {
+  if(conn.connected){ conn.disconnect(); return; }
+  conn = serialConn;
+  conn.connect();
+});
+$('connectBleBtn').addEventListener('click', () => {
+  if(conn.connected){ conn.disconnect(); return; }
+  conn = bleConn;
+  conn.connect();
+});
 
 function startDemo(){
   if(demoTimer || !Cfg.DEMO_ON) return;
