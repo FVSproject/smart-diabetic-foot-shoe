@@ -1098,9 +1098,13 @@ class BleConnection {
       this.service = await this.server.getPrimaryService(BleConnection.SERVICE_UUID);
       this.txChar  = await this.service.getCharacteristic(BleConnection.TX_UUID);
       this.rxChar  = await this.service.getCharacteristic(BleConnection.RX_UUID);
+      console.log('[apex/ble] characteristics ready, txProps=', this.txChar.properties);
 
-      await this.txChar.startNotifications();
+      // Attach listener BEFORE enabling notifications so the first
+      // packet that arrives right after CCCD-write isn't lost in the gap.
       this.txChar.addEventListener('characteristicvaluechanged', e => this._onNotify(e));
+      await this.txChar.startNotifications();
+      console.log('[apex/ble] notifications enabled');
 
       this.connected = true;
       this.handlers.status?.('connected');
@@ -1152,7 +1156,12 @@ class BleConnection {
     // Each notify can carry up to (MTU - 3) bytes. Our DATA line is
     // ~140 chars, so it arrives split across several events. Buffer
     // until we see newlines, then dispatch each complete line.
-    const text = new TextDecoder().decode(event.target.value);
+    const dv = event.target.value;
+    // event.target.value is a DataView; TextDecoder accepts ArrayBufferView.
+    // Pass the underlying buffer (with offset/length) to be portable in
+    // case any browser is strict about the input shape.
+    const text = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+    if(text.length) console.log('[apex/ble] rx', text.length, 'bytes:', JSON.stringify(text));
     this.buffer += text;
     const lines = this.buffer.split('\n');
     this.buffer = lines.pop();
@@ -1160,7 +1169,12 @@ class BleConnection {
       const line = raw.trim();
       if(!line) continue;
       if(line.startsWith('DATA ')){
-        try{ const obj = JSON.parse(line.slice(5)); this.handlers.data?.(obj); }catch(_){}
+        try{
+          const obj = JSON.parse(line.slice(5));
+          this.handlers.data?.(obj);
+        }catch(e){
+          console.warn('[apex/ble] JSON parse failed for line:', line, e);
+        }
       } else {
         this.handlers.line?.(line);
       }
